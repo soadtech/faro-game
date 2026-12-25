@@ -1,0 +1,73 @@
+export type Vec3 = [number, number, number];
+
+/** path: se camina por encima · base: decorado */
+export type BlockKind = 'path' | 'base';
+
+export interface BlockDef {
+  kind: BlockKind;
+  /** El cubo [x, y, z] ocupa de x a x+1, de y a y+1 y de z a z+1 */
+  at: Vec3;
+}
+
+export interface RotorDef {
+  /** Bloque sobre el que gira la plataforma */
+  pivot: Vec3;
+  /** Casillas [x, z] relativas al pivote, en la orientación 0 */
+  tiles: [number, number][];
+  /** Orientación inicial en cuartos de vuelta (0–3) */
+  orient: number;
+}
+
+export interface SliderDef {
+  /** Celdas de la plataforma en el estado 0 */
+  tiles: Vec3[];
+  /** Eje del raíl; 'y' es un ascensor */
+  axis: 'x' | 'y' | 'z';
+  /** Recorrido en casillas respecto al estado 0 */
+  min: number;
+  max: number;
+  /** Posición inicial */
+  pos: number;
+}
+
+/** Colores del cielo (y tinte de la escena) de un nivel */
+export interface SkyDef {
+  top: number;
+  mid: number;
+  low: number;
+  /** Posición del sol o la luna en pantalla, de 0 a 1 */
+  sun: [number, number];
+  /** Multiplica el color de toda la arquitectura (p. ej. azulado de noche) */
+  tint?: number;
+}
+
+/** Piezas decorativas: no forman parte del grafo de caminos */
+export type DecorDef =
+  | { type: 'arch'; at: Vec3; span: 'x' | 'z' }          // bloque con arco, abierto por debajo
+  | { type: 'window'; at: Vec3; face: 'x' | 'z'; lit?: boolean } // en la cara +x o +z del bloque
+  | { type: 'band'; at: Vec3 }                            // cornisa en lo alto del bloque
+  | { type: 'dome'; at: Vec3 }                            // cúpula apoyada en la casilla
+  | { type: 'lighthouse'; at: Vec3 };                     // faro apoyado en la casilla
+
+export interface LevelDef {
+  title: string;
+  start: Vec3;
+  goal: Vec3;
+  blocks: BlockDef[];
+  rotors?: RotorDef[];
+  sliders?: SliderDef[];
+  decor?: DecorDef[];
+  sky?: SkyDef;
+}
+
+/** Momentos del juego que suenan */
+export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite';
+
+/** Lo que se guarda para restaurar una partida */
+export interface SaveState {
+  level: number;
+  /** Estado de cada pieza móvil: primero rotores, luego deslizadores */
+  states: number[];
+  hero: Vec3;
+  won: boolean;
+}

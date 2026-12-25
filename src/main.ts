@@ -1,0 +1,299 @@
+import './style.css';
+import { GameAudio } from './audio/GameAudio';
+import { Game } from './core/Game';
+import { LEVELS } from './levels';
+import type { SaveState } from './types';
+import { DEFAULT_SKY } from './world/materials';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const stage = $('stage');
+const tipEl = $('tip');
+const revealBtn = $<HTMLButtonElement>('reveal');
+
+// ---------- Progreso ----------
+const DONE_KEY = 'faro.done';
+const done = new Set<number>();
+try { for (const i of JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) done.add(Number(i)); } catch { /* sin almacenamiento */ }
+const isUnlocked = (i: number) => i === 0 || done.has(i - 1);
+function nextLevel() {
+  const i = LEVELS.findIndex((_, k) => !done.has(k));
+  return i === -1 ? 0 : i;
+}
+function markDone(i: number) {
+  done.add(i);
+  try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch { /* sin almacenamiento */ }
+}
+const playLabel = () => (done.size > 0 && done.size < LEVELS.length ? 'Continuar' : 'Jugar');
+
+// ---------- Avisos ----------
+let tipTimer = 0;
+function tip(text: string) {
+  tipEl.textContent = text;
+  clearTimeout(tipTimer);
+  if (text) tipTimer = window.setTimeout(() => (tipEl.textContent = ''), 4000);
+}
+
+// ---------- Juego y audio ----------
+// Cuando se publica como artifact de claude.ai, esto conserva la partida al recargar
+interface Hot { ready?(cb: (d: Partial<SaveState>) => void): void; snapshot?(fn: () => SaveState): void; data?: Partial<SaveState> }
+const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
+
+const audio = new GameAudio();
+let winTimer = 0;
+
+const game = new Game(stage, {
+  onWin: () => {
+    markDone(game.currentLevel);
+    const last = game.currentLevel === game.levelCount - 1;
+    $('win-kicker').textContent = last ? 'Todos los niveles completados' : `Nivel ${game.currentLevel + 1} completado`;
+    $('win-title').textContent = last ? 'Has encendido todos los faros' : 'Has llegado al faro';
+    $('win-text').textContent = last ? 'Gracias por jugar este prototipo.' : 'El camino solo existía visto desde este ángulo.';
+    $('w-next').hidden = last;
+    // Espera a que el faro se encienda antes de mostrar el cartel
+    winTimer = window.setTimeout(() => { if (screen === 'game') show('win'); }, 2600);
+  },
+  onTip: tip,
+  onChange: () => hot?.snapshot?.(() => game.snapshot()),
+  onSound: (e, v) => audio.play(e, v),
+}, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+
+// ---------- Pantallas ----------
+type Screen = 'title' | 'intro' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win';
+let screen: Screen = 'title';
+/** A dónde vuelve "Volver" desde niveles, opciones o ayuda */
+let returnTo: Screen = 'title';
+
+function show(next: Screen, focus = true) {
+  screen = next;
+  document.body.dataset.screen = next;
+  for (const el of document.querySelectorAll<HTMLElement>('.screen')) el.hidden = el.id !== next;
+  if (next === 'game' || next === 'intro') (document.activeElement as HTMLElement | null)?.blur();
+  else if (focus) focusables()[0]?.focus({ preventScroll: true });
+}
+
+/** Elementos navegables con flechas en la pantalla actual */
+function focusables(): HTMLElement[] {
+  const el = document.getElementById(screen);
+  if (!el) return [];
+  return [...el.querySelectorAll<HTMLElement>('button:not([disabled]),input')].filter(b => b.offsetParent !== null);
+}
+
+function openPanel(p: 'levels' | 'options' | 'help') {
+  returnTo = screen === 'paused' ? 'paused' : 'title';
+  if (p === 'levels') renderLevels();
+  show(p);
+}
+
+// ---------- Título ----------
+let started = false;
+function enterMenu() {
+  if (started) return;
+  started = true;
+  audio.unlock();
+  $('press').hidden = true;
+  $('main-menu').hidden = false;
+  $('m-play').textContent = playLabel();
+  focusables()[0]?.focus({ preventScroll: true });
+}
+
+function toTitle() {
+  clearTimeout(winTimer);
+  game.setPaused(false);
+  game.setAttract(true);
+  if (game.currentLevel !== nextLevel() || game.snapshot().won) game.load(nextLevel());
+  $('m-play').textContent = playLabel();
+  show('title');
+}
+
+// ---------- Partida ----------
+function play(index: number) {
+  clearTimeout(winTimer);
+  revealBtn.setAttribute('aria-pressed', 'false');
+  tip('');
+  // Desde el título, el nivel de fondo ya está cargado: se juega tal cual
+  if (index !== game.currentLevel || game.snapshot().won || (screen !== 'title' && screen !== 'intro')) game.load(index);
+  game.setPaused(false);
+  game.setAttract(false);
+  show('game');
+  showBanner();
+}
+
+/** Desde el título: el faro se enciende antes de empezar a jugar */
+async function playFromTitle() {
+  const index = nextLevel();
+  if (index !== game.currentLevel || game.snapshot().won) game.load(index);
+  game.setPaused(false);
+  show('intro');
+  await game.playIntro();
+  if (screen !== 'intro') return;
+  play(index);
+}
+
+function showBanner() {
+  const def = LEVELS[game.currentLevel];
+  const sky = def.sky ?? DEFAULT_SKY;
+  document.body.classList.toggle('night', luminance(sky.top) < 0.35);
+  $('banner-num').textContent = `Nivel ${game.currentLevel + 1}`;
+  $('banner-title').textContent = def.title;
+  const b = $('banner');
+  b.classList.remove('show');
+  void b.offsetWidth; // reinicia la animación
+  b.classList.add('show');
+}
+
+function pause() {
+  if (screen !== 'game') return;
+  game.setPaused(true);
+  show('paused');
+}
+
+function resume() {
+  game.setPaused(false);
+  show('game');
+}
+
+// ---------- Selector de niveles ----------
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+function luminance(n: number) {
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+
+function renderLevels() {
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+  $('level-grid').replaceChildren(...LEVELS.map((l, i) => {
+    const sky = l.sky ?? DEFAULT_SKY;
+    const open = isUnlocked(i);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `card${luminance(sky.top) < 0.35 ? ' night' : ''}`;
+    b.style.background = `linear-gradient(160deg, ${hex(sky.top)}, ${hex(sky.mid)} 55%, ${hex(sky.low)})`;
+    b.disabled = !open;
+    const span = (cls: string, text: string) => {
+      const s = document.createElement('span');
+      s.className = cls;
+      s.textContent = text;
+      return s;
+    };
+    b.append(
+      span('n', String(i + 1)),
+      span('t', open ? l.title : '???'),
+      span('s', done.has(i) ? 'Completado' : open ? 'Disponible' : 'Supera el anterior para abrirlo'),
+    );
+    if (done.has(i)) {
+      const d = span('done', '');
+      d.innerHTML = CHECK;
+      b.append(d);
+    }
+    b.setAttribute('aria-label', `Nivel ${i + 1}: ${open ? l.title : 'bloqueado'}${done.has(i) ? ', completado' : ''}`);
+    b.addEventListener('click', () => { audio.play('ui'); play(i); });
+    return b;
+  }));
+}
+
+// ---------- Opciones ----------
+function bindVolume(id: string, get: () => number, set: (v: number) => void, preview: boolean) {
+  const input = $<HTMLInputElement>(id);
+  const out = $(`${id}-out`);
+  input.value = String(Math.round(get() * 100));
+  out.textContent = input.value;
+  input.addEventListener('input', () => {
+    out.textContent = input.value;
+    set(Number(input.value) / 100);
+  });
+  if (preview) input.addEventListener('change', () => audio.play('tap'));
+}
+bindVolume('vol-music', () => audio.settings.music, v => audio.setMusic(v), false);
+bindVolume('vol-sfx', () => audio.settings.sfx, v => audio.setSfx(v), true);
+
+const fsBtn = $<HTMLButtonElement>('fullscreen');
+fsBtn.hidden = !document.fullscreenEnabled;
+document.addEventListener('fullscreenchange', () => {
+  fsBtn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+});
+fsBtn.addEventListener('click', () => {
+  const req = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  // Si el navegador o el marco lo impiden, se quita la opción
+  req.catch(() => { fsBtn.hidden = true; focusables()[0]?.focus(); });
+});
+
+// ---------- Botones ----------
+const on = (id: string, fn: () => void) => $(id).addEventListener('click', () => { audio.play('ui'); fn(); });
+on('press', enterMenu);
+on('m-play', () => void playFromTitle());
+on('m-levels', () => openPanel('levels'));
+on('m-options', () => openPanel('options'));
+on('m-help', () => openPanel('help'));
+on('pause', pause);
+on('p-resume', resume);
+on('p-restart', () => play(game.currentLevel));
+on('p-levels', () => openPanel('levels'));
+on('p-options', () => openPanel('options'));
+on('p-title', toTitle);
+on('w-next', () => play(game.currentLevel + 1));
+on('w-again', () => play(game.currentLevel));
+on('w-title', toTitle);
+for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { audio.play('ui'); show(returnTo); });
+
+$('move').addEventListener('click', () => game.moveNearest());
+revealBtn.addEventListener('click', () => {
+  const r = game.toggleReveal();
+  revealBtn.setAttribute('aria-pressed', String(r));
+  tip(r ? 'Desde otro ángulo se ve la verdad: lo que parecía unido está lejos. Solo encaja en la vista isométrica.' : '');
+});
+
+// Pasar el ratón por el menú lo selecciona, como en una consola
+document.addEventListener('pointerover', e => {
+  if (screen === 'game' || e.pointerType !== 'mouse') return;
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.menu button, .card');
+  if (b && !b.matches(':disabled') && document.activeElement !== b) {
+    b.focus({ preventScroll: true });
+    audio.play('ui');
+  }
+});
+
+// Un toque durante la intro la salta
+stage.addEventListener('pointerdown', () => { if (screen === 'intro') game.skipIntro(); });
+
+// ---------- Teclado ----------
+// El navegador solo deja sonar audio tras un gesto: se activa con el primer toque o tecla
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.unlock(), true);
+
+addEventListener('keydown', e => {
+  if (screen === 'title' && !started) { e.preventDefault(); audio.play('ui'); enterMenu(); return; }
+  if (screen === 'intro') { e.preventDefault(); game.skipIntro(); return; }
+  if (e.key === 'Escape') {
+    if (screen === 'game') pause();
+    else if (screen === 'paused') resume();
+    else if (screen === 'levels' || screen === 'options' || screen === 'help') show(returnTo);
+    return;
+  }
+  if (screen === 'game') {
+    if (e.key === 'r' || e.key === 'R') game.moveNearest();
+    return;
+  }
+  // Flechas: mover la selección entre las opciones de la pantalla
+  const onRange = (e.target as HTMLElement).matches?.('input[type=range]');
+  const fwd = e.key === 'ArrowDown' || (e.key === 'ArrowRight' && !onRange);
+  const bwd = e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && !onRange);
+  if (!fwd && !bwd) return;
+  const list = focusables();
+  if (!list.length) return;
+  e.preventDefault();
+  const i = list.indexOf(document.activeElement as HTMLElement);
+  list[(i + (fwd ? 1 : -1) + list.length) % list.length].focus({ preventScroll: true });
+  audio.play('ui');
+});
+
+// ---------- Arranque ----------
+function boot(state: Partial<SaveState> = {}) {
+  $('loading').remove();
+  const level = state.level !== undefined && isUnlocked(state.level) ? state.level : nextLevel();
+  game.load(level, state.level === level && !state.won ? state : {});
+  game.setAttract(true);
+  game.start();
+  show('title', false);
+  $('press').focus({ preventScroll: true });
+}
+
+if (hot?.ready) hot.ready(boot);
+else boot(hot?.data);

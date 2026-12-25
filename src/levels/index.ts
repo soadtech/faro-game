@@ -1,0 +1,7 @@
+import type { LevelDef } from '../types';
+import { level1 } from './level1';
+import { level2 } from './level2';
+import { level3 } from './level3';
+
+/** Orden de los niveles. Para añadir uno: crea levelN.ts, súmalo aquí y pasa `npm run check-levels`. */
+export const LEVELS: LevelDef[] = [level1, level2, level3];
