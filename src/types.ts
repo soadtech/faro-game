@@ -1,12 +1,22 @@
 export type Vec3 = [number, number, number];
 
-/** path: se camina por encima · base: decorado */
-export type BlockKind = 'path' | 'base';
+/** path: se camina por encima · base: decorado · stair/ramp: suben una altura hacia "up" */
+export type BlockKind = 'path' | 'base' | 'stair' | 'ramp';
+export type Facing = 'x' | '-x' | 'z' | '-z';
 
 export interface BlockDef {
   kind: BlockKind;
   /** El cubo [x, y, z] ocupa de x a x+1, de y a y+1 y de z a z+1 */
   at: Vec3;
+  /** Escaleras y rampas: hacia dónde suben. El bloque [x,y,z] va de la altura y a y+1. */
+  up?: Facing;
+}
+
+/** Botón en el suelo: al pisarlo, la pieza "mech" (índice: rotores y luego deslizadores) va al estado "state" */
+export interface ButtonDef {
+  at: Vec3;
+  mech: number;
+  state: number;
 }
 
 export interface RotorDef {
@@ -56,18 +66,24 @@ export interface LevelDef {
   blocks: BlockDef[];
   rotors?: RotorDef[];
   sliders?: SliderDef[];
+  buttons?: ButtonDef[];
   decor?: DecorDef[];
   sky?: SkyDef;
+  /** Permite girar la cámara 90° (cambia qué caminos se ven unidos) */
+  rotateView?: boolean;
+  /** Vista inicial (0–3) */
+  view?: number;
 }
 
 /** Momentos del juego que suenan */
-export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite';
+export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite' | 'view' | 'press';
 
 /** Lo que se guarda para restaurar una partida */
 export interface SaveState {
   level: number;
   /** Estado de cada pieza móvil: primero rotores, luego deslizadores */
   states: number[];
+  view: number;
   hero: Vec3;
   won: boolean;
 }

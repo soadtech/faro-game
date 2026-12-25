@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { topOf } from '../world/grid';
 import { MAT, glowSprite } from '../world/materials';
 import type { PathGraph, PathNode } from '../world/PathGraph';
 
@@ -19,7 +18,7 @@ export class Hero {
   onArrive?: (n: PathNode) => void;
   onBlocked?: () => void;
   /** Cada vez que pisa una casilla nueva */
-  onStep?: () => void;
+  onStep?: (n: PathNode) => void;
 
   constructor() {
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
@@ -51,7 +50,7 @@ export class Hero {
 
   place(n: PathNode) {
     this.node = n;
-    this.mesh.position.copy(topOf(n));
+    this.mesh.position.copy(n.center);
   }
 
   stop() {
@@ -67,12 +66,11 @@ export class Hero {
     for (const s of steps) {
       // Camina hasta el borde de A, salta al borde de B (mismo píxel en pantalla,
       // otra profundidad) y sigue hasta el centro de B. Con cámara ortográfica
-      // el salto no se nota.
-      const half = new THREE.Vector3(s.dx * 0.5, 0, s.dz * 0.5);
+      // el salto no se nota. En escaleras el centro está a media altura: sube solo.
       this.queue.push(
-        { p: topOf(s.from).add(half) },
-        { p: topOf(s.to).sub(half), jump: true },
-        { p: topOf(s.to), node: s.to },
+        { p: s.exit.clone() },
+        { p: s.enter.clone(), jump: true },
+        { p: s.to.center.clone(), node: s.to },
       );
     }
     return true;
@@ -86,7 +84,7 @@ export class Hero {
       if (w.jump) { this.mesh.position.copy(w.p); q.shift(); continue; }
       const to = w.p.clone().sub(this.mesh.position);
       const dist = to.length();
-      if (dist > 1e-4) this.mesh.rotation.y = Math.atan2(to.x, to.z);
+      if (Math.hypot(to.x, to.z) > 1e-4) this.mesh.rotation.y = Math.atan2(to.x, to.z);
       if (dist <= move) {
         this.mesh.position.copy(w.p);
         move -= dist;
@@ -102,7 +100,7 @@ export class Hero {
 
   private arrive(n: PathNode) {
     this.node = n;
-    this.onStep?.();
+    this.onStep?.(n);
     if (this.pending && this.graph) {
       const target = this.pending;
       this.pending = null;

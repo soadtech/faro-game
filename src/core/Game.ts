@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { Hero } from '../actors/Hero';
 import { IsoCamera } from '../camera/IsoCamera';
 import { LEVELS } from '../levels';
-import type { SaveState, SoundEvent } from '../types';
+import type { SaveState, SoundEvent, Vec3 } from '../types';
 import type { Block } from '../world/Block';
-import { topOf } from '../world/grid';
+import { viewYaw } from '../world/grid';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
 import { ENV, applySky } from '../world/materials';
@@ -12,6 +12,7 @@ import { Mechanism, type ScreenPoint } from '../world/Mechanism';
 import type { PathNode } from '../world/PathGraph';
 import { Slider } from '../world/Slider';
 import { Input, type Hit } from './Input';
+import { type Action, solve } from './solver';
 
 export interface GameEvents {
   onWin(): void;
@@ -24,6 +25,9 @@ export interface GameEvents {
 
 /** Animación de una pieza hacia su posición de encaje */
 interface Move { mech: Mechanism; from: number; to: number; t: number; dur: number }
+
+/** Lo necesario para deshacer un paso */
+interface Undo { states: number[]; view: number; hero: Vec3 }
 
 export class Game {
   readonly renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -45,6 +49,10 @@ export class Game {
   /** Segundos que le quedan a la intro (el faro encendido al pulsar Jugar) */
   private intro = 0;
   private introDone: (() => void) | null = null;
+  /** Vista a la que se está girando la cámara (se aplica al grafo al terminar) */
+  private pendingView: number | null = null;
+  private undoStack: Undo[] = [];
+  private hinted: Mechanism | null = null;
 
   constructor(container: HTMLElement, events: GameEvents, opts: { reduceMotion?: boolean } = {}) {
     this.events = events;
@@ -66,15 +74,19 @@ export class Game {
     this.hero.onArrive = n => { if (n === this.level.goalNode) this.win(); };
     this.hero.onBlocked = () => {
       this.sound('blocked');
-      this.events.onTip('Ese camino aún no está conectado. Prueba a mover alguna pieza.');
+      this.events.onTip('Ese camino aún no está conectado. Prueba a mover alguna pieza o a girar la vista.');
     };
-    this.hero.onStep = () => this.sound('step');
+    this.hero.onStep = n => {
+      this.sound('step');
+      this.pressButton(n);
+    };
 
     new Input(this.renderer.domElement, () => this.iso.camera, () => this.level.pickables, {
       canDrag: hit => !!mechOf(hit) && this.canMove(),
       onDragStart: (hit, p) => {
         const mech = mechOf(hit);
         if (!mech) return;
+        this.pushUndo();
         this.drag = { mech, last: p };
         this.beginMove(mech);
       },
@@ -109,6 +121,9 @@ export class Game {
 
   get currentLevel() { return this.levelIndex; }
   get levelCount() { return LEVELS.length; }
+  /** ¿Este nivel deja girar la cámara? */
+  get canRotateView() { return !!this.level?.def.rotateView; }
+  get canUndo() { return this.undoStack.length > 0; }
 
   load(index: number, state: Partial<SaveState> = {}) {
     this.level?.dispose();
@@ -118,14 +133,15 @@ export class Game {
     this.scene.add(this.level.root);
     applySky(def.sky);
 
-    this.level.mechs.forEach((m, i) => {
-      const s = state.states?.[i];
-      if (s !== undefined) m.setState(s);
-    });
-    this.level.rebuild();
+    const states = this.level.mechs.map((m, i) => state.states?.[i] ?? m.state);
+    const view = def.rotateView ? (state.view ?? this.level.view) : this.level.view;
+    this.level.applyState(states, view);
 
     this.move = null;
     this.drag = null;
+    this.pendingView = null;
+    this.undoStack = [];
+    this.hinted = null;
     this.hero.stop();
     this.scene.attach(this.hero.mesh);
     this.hero.place((state.hero && this.level.graph.get(...state.hero)) || this.level.startNode);
@@ -133,10 +149,12 @@ export class Game {
     this.won = !!state.won;
 
     const pts = this.level.fitPoints();
-    this.iso.setFocus(pts);
     const box = new THREE.Box3().setFromPoints(pts);
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
+    this.iso.setYaw(viewYaw(view), true);
+    this.iso.setFocus(pts);
+    this.env.setYaw(viewYaw(view));
     ENV.uFocus.value.copy(center);
     this.env.setFocus(center, Math.max(size.x, size.z) / 2);
 
@@ -150,7 +168,10 @@ export class Game {
 
   snapshot(): SaveState {
     const n = this.hero.node;
-    return { level: this.levelIndex, states: this.level.mechs.map(m => m.state), hero: [n.x, n.y, n.z], won: this.won };
+    return {
+      level: this.levelIndex, states: this.level.mechs.map(m => m.state), view: this.level.view,
+      hero: [n.x, n.y, n.z], won: this.won,
+    };
   }
 
   start() {
@@ -164,10 +185,12 @@ export class Game {
       this.updateZoom(dt);
       this.updateIntro(dt);
       this.iso.update(dt, this.animate);
+      this.updateView();
       this.iso.camera.getWorldDirection(ENV.uView.value).negate();
       ENV.uTime.value = this.animate ? t : 0;
       this.env.update(this.animate ? t : 0);
       this.level.update(dt, t, this.animate, this.canMove(), this.won || this.intro > 0);
+      if (this.hinted) for (const k of this.hinted.knobs) k.scale.setScalar(1.5 + Math.sin(t * 8) * 0.25);
       this.marker.material.opacity = Math.max(0, this.marker.material.opacity - dt * 1.2);
       this.renderer.render(this.scene, this.iso.camera);
     });
@@ -208,23 +231,58 @@ export class Game {
     done();
   }
 
-  private updateIntro(dt: number) {
-    if (this.intro <= 0) return;
-    this.intro = Math.max(0, this.intro - dt);
-    if (this.intro === 0) this.skipIntro();
-  }
-
   /** Mueve un paso la pieza más cercana al personaje */
   moveNearest() {
     if (!this.canMove() || !this.level.mechs.length) return;
     const p = this.hero.mesh.getWorldPosition(new THREE.Vector3());
     const mech = this.level.mechs.reduce((a, b) => (a.center().distanceTo(p) <= b.center().distanceTo(p) ? a : b));
+    this.pushUndo();
     this.beginMove(mech);
     this.moveTo(mech, mech.nextValue(), 0.4);
   }
 
+  /** Gira la cámara 90° (dir = 1 o -1). Las conexiones cambian al terminar el giro. */
+  rotateView(dir: 1 | -1) {
+    if (!this.canRotateView || !this.canMove()) return;
+    this.pushUndo();
+    this.clearHint();
+    this.pendingView = (this.level.view + (dir === 1 ? 1 : 3)) % 4;
+    this.iso.setYaw(this.iso.currentYaw - dir * Math.PI / 2);
+    this.sound('view');
+  }
+
+  /** Vuelve al estado anterior a la última acción */
+  undo() {
+    if (!this.canUndo || this.move || this.drag || this.iso.turning || this.won || this.intro > 0) return;
+    const u = this.undoStack.pop()!;
+    this.clearHint();
+    this.hero.stop();
+    this.scene.attach(this.hero.mesh);
+    const viewChanged = u.view !== this.level.view;
+    this.level.applyState(u.states, u.view);
+    this.hero.place(this.level.graph.get(...u.hero) ?? this.level.startNode);
+    if (viewChanged) {
+      this.iso.setYaw(this.nearestYaw(u.view));
+      this.env.setYaw(viewYaw(u.view));
+    }
+    this.sound('settle');
+    this.events.onChange();
+  }
+
+  /** Muestra el siguiente paso de la solución, calculada desde el estado actual */
+  hint() {
+    if (!this.canMove()) return;
+    this.clearHint();
+    const n = this.hero.node;
+    const sol = solve(this.level, {
+      states: this.level.mechs.map(m => m.state), view: this.level.view, hero: [n.x, n.y, n.z],
+    }, 60000);
+    if (!sol) { this.events.onTip('Desde aquí no hay salida. Prueba a deshacer o reiniciar.'); return; }
+    this.showHint(sol.actions[0]);
+  }
+
   toggleReveal(): boolean {
-    if (this.move || this.drag) return this.iso.revealing;
+    if (this.move || this.drag || this.iso.turning) return this.iso.revealing;
     this.marker.material.opacity = 0;
     return this.iso.toggleReveal();
   }
@@ -241,29 +299,49 @@ export class Game {
     this.events.onSound?.(e, value);
   }
 
-  private updateZoom(dt: number) {
-    const cam = this.iso.camera;
-    if (Math.abs(cam.zoom - this.zoomTarget) < 1e-3) return;
-    cam.zoom += (this.zoomTarget - cam.zoom) * (this.animate ? Math.min(1, dt * (this.intro > 0 ? 1.2 : 2.5)) : 1);
-    cam.updateProjectionMatrix();
+  private canMove() {
+    return !this.paused && !this.intro && !this.hero.moving && !this.move && !this.iso.revealing &&
+      !this.iso.turning && !this.won;
   }
 
-  private canMove() {
-    return !this.paused && !this.intro && !this.hero.moving && !this.move && !this.iso.revealing && !this.won;
+  private pushUndo() {
+    const n = this.hero.node;
+    this.undoStack.push({ states: this.level.mechs.map(m => m.state), view: this.level.view, hero: [n.x, n.y, n.z] });
+    if (this.undoStack.length > 100) this.undoStack.shift();
+  }
+
+  /** Giro de cámara equivalente a la vista v más cercano al actual (sin dar vueltas de más) */
+  private nearestYaw(v: number) {
+    const cur = this.iso.currentYaw, q = Math.PI / 2;
+    const base = viewYaw(v);
+    const k = Math.round((cur - base) / (4 * q));
+    return base + k * 4 * q;
+  }
+
+  private updateView() {
+    if (this.pendingView === null || this.iso.turning) return;
+    this.level.view = this.pendingView;
+    this.pendingView = null;
+    this.level.rebuild();
+    this.env.setYaw(viewYaw(this.level.view));
+    const n = this.hero.node;
+    this.hero.place(this.level.graph.get(n.x, n.y, n.z) ?? this.level.startNode);
+    this.sound('settle');
+    this.events.onChange();
   }
 
   private tap(hit: Hit | undefined) {
-    if (this.iso.revealing || this.won || this.move || this.intro > 0) return;
+    if (this.iso.revealing || this.iso.turning || this.won || this.move || this.intro > 0) return;
     const node = this.topNodeOf(hit);
     if (!node) return;
-    this.marker.position.copy(topOf(node)).setY(node.y + 1.01);
+    this.marker.position.copy(node.center).setY(node.center.y + 0.01);
     this.marker.material.opacity = 1;
     this.sound('tap');
     if (this.hero.moving) this.hero.pending = node;
     else this.hero.walkTo(this.level.graph, node);
   }
 
-  /** La casilla cuya cara superior se ha tocado */
+  /** La casilla cuya superficie se ha tocado */
   private topNodeOf(hit: Hit | undefined): PathNode | undefined {
     const b = hit?.object.userData.block as Block | undefined;
     if (!b || !hit?.face) return undefined;
@@ -271,8 +349,21 @@ export class Game {
     return normal.y > 0.5 ? this.level.graph.get(b.x, b.y, b.z) : undefined;
   }
 
+  /** Si la casilla tiene un botón activo: el personaje se para y la pieza se mueve */
+  private pressButton(n: PathNode) {
+    const b = this.level.activeButtonAt(n);
+    if (!b) return;
+    this.hero.stop();
+    this.pushUndo();
+    const mech = this.level.mechs[b.mech];
+    this.sound('press');
+    this.beginMove(mech);
+    this.moveTo(mech, mech.valueForState(b.state), 0.6);
+  }
+
   private beginMove(mech: Mechanism) {
     this.hero.pending = null;
+    this.clearHint();
     this.sound('turnStart');
     // Si el personaje está encima, viaja con la pieza
     if (this.hero.node.block.mech === mech) mech.group.attach(this.hero.mesh);
@@ -296,22 +387,71 @@ export class Game {
   }
 
   private endMove(mech: Mechanism) {
+    const old = this.hero.node;
     mech.settle();
     this.sound('settle');
     this.level.rebuild();
     this.scene.attach(this.hero.mesh);
-    const p = this.hero.mesh.position;
-    const old = this.hero.node;
     this.hero.place(
-      this.level.graph.get(Math.floor(p.x), Math.round(p.y - 1), Math.floor(p.z)) ??
+      this.level.graph.nearest(this.hero.mesh.position) ??
       this.level.graph.get(old.x, old.y, old.z) ??
       this.level.startNode,
     );
+    // Un movimiento que no cambia nada no merece un paso de deshacer
+    const top = this.undoStack.at(-1);
+    if (top && top.states.every((s, i) => s === this.level.mechs[i].state) && top.view === this.level.view &&
+      top.hero.join() === [this.hero.node.x, this.hero.node.y, this.hero.node.z].join()) this.undoStack.pop();
     this.events.onChange();
+  }
+
+  private showHint(a: Action) {
+    const here = this.hero.node;
+    const atHere = a.at.join() === [here.x, here.y, here.z].join();
+    const target = this.level.graph.get(...a.at);
+    const mark = () => {
+      if (!target) return;
+      this.marker.position.copy(target.center).setY(target.center.y + 0.01);
+      this.marker.material.opacity = 1.6;
+    };
+    if (a.type === 'goal') { mark(); this.events.onTip('Ya puedes llegar al faro: ve a la casilla marcada.'); return; }
+    if (a.type === 'button') { mark(); this.events.onTip('Pisa el botón marcado.'); return; }
+    if (!atHere && (a.type === 'view' || (a.type === 'mech' && a.ride))) {
+      mark();
+      this.events.onTip(a.type === 'mech' ? 'Súbete a la casilla marcada antes de mover la pieza.' : 'Ve primero a la casilla marcada.');
+      return;
+    }
+    if (a.type === 'view') {
+      const dir = (a.view - this.level.view + 4) % 4 === 1 ? 'a la derecha' : 'a la izquierda';
+      this.events.onTip(`Gira la vista ${dir}.`);
+      return;
+    }
+    if (!atHere) { mark(); this.events.onTip('Ve a la casilla marcada y luego mueve la pieza que brilla.'); }
+    else this.events.onTip('Mueve la pieza que brilla.');
+    this.hinted = this.level.mechs[a.mech];
+  }
+
+  private clearHint() {
+    if (!this.hinted) return;
+    for (const k of this.hinted.knobs) k.scale.setScalar(1);
+    this.hinted = null;
+  }
+
+  private updateZoom(dt: number) {
+    const cam = this.iso.camera;
+    if (Math.abs(cam.zoom - this.zoomTarget) < 1e-3) return;
+    cam.zoom += (this.zoomTarget - cam.zoom) * (this.animate ? Math.min(1, dt * (this.intro > 0 ? 1.2 : 2.5)) : 1);
+    cam.updateProjectionMatrix();
+  }
+
+  private updateIntro(dt: number) {
+    if (this.intro <= 0) return;
+    this.intro = Math.max(0, this.intro - dt);
+    if (this.intro === 0) this.skipIntro();
   }
 
   private win() {
     this.won = true;
+    this.clearHint();
     this.sound('win');
     this.events.onWin();
     this.events.onChange();

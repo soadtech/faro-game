@@ -23,6 +23,8 @@ interface Bird { g: THREE.Group; l: THREE.Object3D; r: THREE.Object3D; radius: n
 export class Environment {
   readonly root = new THREE.Group();
   private scenery = new THREE.Group();
+  /** Lo lejano: gira con la cámara para quedar siempre detrás del nivel */
+  private far = new THREE.Group();
   private drifters: Drifter[] = [];
   private birds: Bird[] = [];
   private motes: THREE.Points | null = null;
@@ -37,6 +39,9 @@ export class Environment {
   setFocus(center: THREE.Vector3, radius: number) {
     this.center.copy(center);
     this.scenery.clear();
+    this.far.clear();
+    this.far.position.copy(center);
+    this.scenery.add(this.far);
     this.drifters = [];
     const rnd = mulberry32(7);
 
@@ -47,8 +52,8 @@ export class Environment {
     }
     // Nubes y islas lejanas, detrás del nivel (la perspectiva aérea las aclara)
     const far = (a: number, b: number, back: number) =>
-      center.clone().addScaledVector(SCREEN_RIGHT, a).addScaledVector(SCREEN_UP, b).addScaledVector(ISO, -back);
-    for (let i = 0; i < 7; i++) this.cloud(rnd, far((rnd() - 0.5) * 30, (rnd() - 0.2) * 10, 14 + rnd() * 10), 1.4 + rnd() * 1.4);
+      new THREE.Vector3().addScaledVector(SCREEN_RIGHT, a).addScaledVector(SCREEN_UP, b).addScaledVector(ISO, -back);
+    for (let i = 0; i < 7; i++) this.cloud(rnd, far((rnd() - 0.5) * 30, (rnd() - 0.2) * 10, 14 + rnd() * 10), 1.4 + rnd() * 1.4, this.far);
     for (const [a, b, s] of [[-8, -1.5, 1.1], [8.5, 1.5, 0.9], [-3.5, 5.5, 0.7]]) this.island(far(a, b, 18), s);
 
     this.makeMotes(radius);
@@ -89,7 +94,12 @@ void main() {
     return sky;
   }
 
-  private cloud(rnd: () => number, pos: THREE.Vector3, size: number) {
+  /** Giro de la cámara: lo lejano la acompaña */
+  setYaw(yaw: number) {
+    this.far.rotation.y = yaw;
+  }
+
+  private cloud(rnd: () => number, pos: THREE.Vector3, size: number, parent: THREE.Object3D = this.scenery) {
     const g = new THREE.Group();
     const n = 5 + Math.floor(rnd() * 4);
     for (let i = 0; i < n; i++) {
@@ -100,7 +110,7 @@ void main() {
       g.add(p);
     }
     g.position.copy(pos);
-    this.scenery.add(g);
+    parent.add(g);
     this.drifters.push({ obj: g, x: pos.x, y: pos.y, speed: 0.08 + rnd() * 0.1, phase: rnd() * 6 });
   }
 
@@ -118,7 +128,7 @@ void main() {
     add(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), MAT.dome, 1.8);
     g.position.copy(pos);
     g.scale.setScalar(s);
-    this.scenery.add(g);
+    this.far.add(g);
   }
 
   private makeMotes(radius: number) {

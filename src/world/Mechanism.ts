@@ -63,6 +63,11 @@ export abstract class Mechanism {
     return Math.round(this.value / this.unit) * this.unit;
   }
 
+  /** Valor al que animar para llegar al estado s por el camino corto */
+  valueForState(s: number) {
+    return this.clampState(s) * this.unit;
+  }
+
   nextValue() {
     return this.value + (this.nextState() - this.state) * this.unit;
   }

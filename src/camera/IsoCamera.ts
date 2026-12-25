@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { UP } from '../world/grid';
 
 const ISO = new THREE.Vector3(1, 1, 1).normalize();
 const SIDE = new THREE.Vector3(1.5, 0.6, -0.8).normalize(); // vista que "revela el truco"
@@ -17,8 +18,19 @@ export class IsoCamera {
   private k = 0;      // 0 = isométrica, 1 = lateral
   private target = 0;
   private tmp = new THREE.Vector3();
+  /** Giro actual y objetivo sobre Y (las cuatro vistas isométricas) */
+  private yaw = 0;
+  private yawTarget = 0;
 
   get revealing() { return this.target !== 0; }
+  get turning() { return Math.abs(this.yaw - this.yawTarget) > 1e-4; }
+  get currentYaw() { return this.yaw; }
+
+  /** Gira hasta "yaw"; con jump, de golpe */
+  setYaw(yaw: number, jump = false) {
+    this.yawTarget = yaw;
+    if (jump) { this.yaw = yaw; this.apply(); }
+  }
 
   setFocus(points: THREE.Vector3[]) {
     this.points = points;
@@ -38,6 +50,12 @@ export class IsoCamera {
   }
 
   update(dt: number, animate: boolean) {
+    if (this.turning) {
+      const d = this.yawTarget - this.yaw;
+      const step = animate ? Math.sign(d) * Math.max(Math.abs(d) * Math.min(1, dt * 5), dt * 0.6) : d;
+      this.yaw = Math.abs(step) >= Math.abs(d) ? this.yawTarget : this.yaw + step;
+      this.apply();
+    }
     if (this.k === this.target) return;
     const step = animate ? dt / 0.9 : 1;
     this.k = this.target > this.k ? Math.min(this.target, this.k + step) : Math.max(this.target, this.k - step);
@@ -46,7 +64,7 @@ export class IsoCamera {
 
   private apply() {
     const s = this.k * this.k * (3 - 2 * this.k); // suavizado
-    const dir = ISO.clone().lerp(SIDE, s).normalize();
+    const dir = ISO.clone().lerp(SIDE, s).normalize().applyAxisAngle(UP, this.yaw);
     const cam = this.camera;
     cam.position.copy(this.center).addScaledVector(dir, DISTANCE);
     cam.lookAt(this.center);

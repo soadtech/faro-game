@@ -61,6 +61,12 @@ export class Rotor extends Mechanism {
     return this.state + 1;
   }
 
+  override valueForState(s: number) {
+    let d = this.clampState(s - this.state);
+    if (d === 3) d = -1;
+    return this.value + d * this.unit;
+  }
+
   neighborStates() {
     return [this.clampState(this.state + 1), this.clampState(this.state + 3)];
   }

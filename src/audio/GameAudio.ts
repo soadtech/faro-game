@@ -84,6 +84,10 @@ export class GameAudio {
       case 'win': return this.win(t);
       case 'ui': return this.bell(BELLS[5], t, 0.022, 0.35);
       case 'ignite': return this.ignite(t);
+      case 'view': return this.whoosh(t);
+      case 'press':
+        this.thump(t, 0.25, 220);
+        return this.bell(78, t + 0.04, 0.05, 1.2);
     }
   }
 
@@ -312,6 +316,25 @@ export class GameAudio {
     o.start(t);
     o.stop(t + 6.1);
     this.pad([62, 69, 73, 76, 78], t, 3);
+  }
+
+  /** Barrido de aire al girar la cámara */
+  private whoosh(t: number) {
+    const ctx = this.ctx!;
+    const n = this.noiseSource();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.5;
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(1800, t + 0.35);
+    bp.frequency.exponentialRampToValueAtTime(500, t + 0.8);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.18, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+    n.connect(bp).connect(g).connect(this.sfx);
+    n.start(t, Math.random());
+    n.stop(t + 0.9);
   }
 
   /** El faro se enciende al empezar: zumbido que crece y dos campanadas */
