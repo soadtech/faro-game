@@ -34,6 +34,7 @@ al encender cada faro (la niebla se retira).
 | II · La muralla de la mañana | Mañana | Ascensores, deslizadores, botones, girar la vista | «Detrás de cada faro, otra isla espera.» |
 | III · El crepúsculo de cristal | Crepúsculo | Luz y espejos | «Hay caminos que solo existen mientras alguien los ilumina.» |
 | IV · La noche del último faro | Noche | Todo combinado | «El último faro es el más alto.» |
+| V · Las islas lejanas (tras el final) | Amanecer y mañana | Todo, en niveles largos y con ciudades | «Más allá de la niebla, otras islas esperaban su luz.» |
 
 ## Mecánica propia: luz y espejos
 
@@ -79,3 +80,21 @@ todos los niveles están completados.
 Para no parecernos a Monument Valley: nada de compañero que hace de puente ni de
 manivelas que giran toda la estructura. Las mecánicas nuevas salen de la luz y la
 niebla.
+
+## Capítulo V: las islas lejanas
+
+Se juega después del final (el Faro Mayor lleva `finale: true`: es el nivel que
+lanza la cinemática, aunque ya no sea el último). Niveles más largos, rodeados
+de torres decorativas (`tower()` y `city()` en `src/levels/helpers.ts`, con el
+adorno nuevo `spire`, la aguja):
+
+- 16 «El palacio de las cúpulas» (5 acciones): ir y volver montada en la rueda
+  para pisar el botón que alinea la rueda del patio; girar la vista al final.
+- 17 «La muralla de los espejos» (8 acciones): dos focos, un espejo y el
+  ascensor que corta el haz de arriba.
+- 18 «La ciudad de las torres» (7 acciones): rueda y botón, foco y cristal, y
+  la terraza alta que solo toca el cristal en la vista 3.
+
+Para comprobar que no hay atajos por ilusiones no previstas sirve listar todas
+las uniones de un nivel en cada combinación de piezas y vistas: a ojo, las
+alineaciones en diagonal pasan desapercibidas.

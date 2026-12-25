@@ -93,16 +93,18 @@ const game = new Game(stage, {
     }
     markDone(game.currentLevel);
     const last = game.currentLevel === game.levelCount - 1;
+    const finale = !!LEVELS[game.currentLevel].finale;
     $('win-kicker').textContent = last ? 'Todos los niveles completados' : `Nivel ${game.currentLevel + 1} completado`;
-    $('win-title').textContent = last ? 'El Faro Mayor vuelve a brillar' : 'Has llegado al faro';
-    $('win-text').textContent = last ? 'Has devuelto la luz a todas las islas. Gracias por jugar.' : 'El camino solo existía visto desde este ángulo.';
+    $('win-title').textContent = finale ? 'El Faro Mayor vuelve a brillar' : last ? 'Las islas lejanas brillan' : 'Has llegado al faro';
+    $('win-text').textContent = finale ? 'Has devuelto la luz a todas las islas. Más allá de la niebla te esperan las islas lejanas.'
+      : last ? 'Has encendido hasta el último faro. Gracias por jugar.' : 'El camino solo existía visto desde este ángulo.';
     $('w-next').hidden = last;
     // Espera a que el faro se encienda antes de mostrar el cartel
     // Tras encender el faro (la farolera le pasa la luz) y volver la cámara
     winTimer = window.setTimeout(() => {
       if (screen !== 'game') return;
       // Tras el Faro Mayor, la cinemática final y después el cartel
-      if (last) void playStory(() => show('win'), 0, 'ending');
+      if (finale) void playStory(() => show('win'), 0, 'ending');
       else show('win');
     }, reduceMotion ? 1600 : 3800);
   },
@@ -183,7 +185,7 @@ function openPanel(p: 'levels' | 'options' | 'help') {
 /** Pone al día el menú principal: "Jugar" o "Continuar", y "Ver el final" si está todo completado */
 function refreshMenu() {
   $('m-play').textContent = playLabel();
-  $('m-ending').hidden = done.size < LEVELS.length;
+  $('m-ending').hidden = !done.has(LEVELS.findIndex(l => l.finale));
 }
 
 function toTitle() {

@@ -165,6 +165,7 @@ export const MAT = {
   cloud: facet(0xfff8f1, { x: 0xffe2d4, z: 0xf4c3b6 }),
   rock: facet(0xe7a98c, { x: 0xc9806e, z: 0x9c5c5a }),
   bird: facet(0x7a4d52, { side: THREE.DoubleSide }),
+  flag: facet(0xe0765a, { side: THREE.DoubleSide }),
 };
 
 /** Geometría compartida por todos los bloques */

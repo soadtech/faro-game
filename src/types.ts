@@ -79,10 +79,13 @@ export type DecorDef =
   | { type: 'window'; at: Vec3; face: 'x' | 'z'; lit?: boolean } // en la cara +x o +z del bloque
   | { type: 'band'; at: Vec3 }                            // cornisa en lo alto del bloque
   | { type: 'dome'; at: Vec3 }                            // cúpula apoyada en la casilla
+  | { type: 'spire'; at: Vec3 }                           // aguja: tejado alto y puntiagudo con banderín
   | { type: 'lighthouse'; at: Vec3; scale?: number };     // faro apoyado en la casilla (scale: el Gran Faro)
 
 export interface LevelDef {
   title: string;
+  /** El nivel del Faro Mayor: al completarlo se ve la cinemática final */
+  finale?: boolean;
   start: Vec3;
   goal: Vec3;
   blocks: BlockDef[];

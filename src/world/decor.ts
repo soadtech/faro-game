@@ -42,6 +42,7 @@ export function buildDecor(def: DecorDef): Decor {
     case 'window': return windowPane(def.at, def.face, !!def.lit);
     case 'band': return band(def.at);
     case 'dome': return dome(def.at);
+    case 'spire': return spire(def.at);
     case 'lighthouse': return lighthouse(def.at, def.scale ?? 1);
   }
 }
@@ -81,6 +82,29 @@ function dome([x, y, z]: Vec3): Decor {
   add(new THREE.ConeGeometry(0.05, 0.4, 8), MAT.trim, 0.8);
   add(new THREE.SphereGeometry(0.06, 10, 8), MAT.knob, 1.03);
   return { object: g, points: [new THREE.Vector3(x + 0.5, y + 1.1, z + 0.5)] };
+}
+
+/** Aguja: cuerpo octogonal con cornisa, tejado alto y puntiagudo y un banderín */
+function spire([x, y, z]: Vec3): Decor {
+  const g = new THREE.Group();
+  g.position.set(x + 0.5, y, z + 0.5);
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, py: number) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = py;
+    g.add(m);
+    return m;
+  };
+  add(new THREE.CylinderGeometry(0.34, 0.38, 0.62, 8), MAT.trim, 0.31);
+  add(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 8), MAT.trim, 0.66);
+  add(new THREE.ConeGeometry(0.4, 1.15, 8), MAT.dome, 1.27);
+  add(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), MAT.wheel, 2.0);
+  const flag = add(new THREE.PlaneGeometry(0.2, 0.11).translate(0.1, 0, 0), MAT.flag, 2.1);
+  flag.rotation.y = -Math.PI / 4;
+  const win = new THREE.Mesh(WINDOW_GEO, MAT.windowLit);
+  win.scale.setScalar(0.8);
+  win.position.set(0, 0.18, 0.36);
+  g.add(win);
+  return { object: g, points: [new THREE.Vector3(x + 0.5, y + 2.2, z + 0.5)] };
 }
 
 /** El faro: se enciende y barre el cielo con su luz al completar el nivel */

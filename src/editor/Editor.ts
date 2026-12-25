@@ -11,7 +11,7 @@ import { levelToCode, validName } from './serialize';
 
 type Tool =
   | 'select' | 'path' | 'base' | 'stair' | 'ramp' | 'glass' | 'rotor' | 'slider' | 'lamp' | 'mirror' | 'button'
-  | 'start' | 'goal' | 'erase' | 'lighthouse' | 'dome' | 'band' | 'window' | 'arch';
+  | 'start' | 'goal' | 'erase' | 'lighthouse' | 'dome' | 'spire' | 'band' | 'window' | 'arch';
 
 const TOOLS: { id: Tool; label: string; key: string; group: string; help: string }[] = [
   { id: 'select', label: 'Elegir', key: '1', group: 'Editar', help: 'Clic en una pieza o un botón para ver y cambiar sus propiedades.' },
@@ -30,6 +30,7 @@ const TOOLS: { id: Tool; label: string; key: string; group: string; help: string
   { id: 'goal', label: 'Meta', key: '0', group: 'Recorrido', help: 'Clic sobre la casilla a la que hay que llegar.' },
   { id: 'lighthouse', label: 'Faro', key: 'F', group: 'Adornos', help: 'Clic sobre un bloque para poner el faro encima.' },
   { id: 'dome', label: 'Cúpula', key: 'C', group: 'Adornos', help: 'Clic sobre un bloque para poner una cúpula encima.' },
+  { id: 'spire', label: 'Aguja', key: 'T', group: 'Adornos', help: 'Clic sobre un bloque para poner encima una torre con tejado puntiagudo.' },
   { id: 'band', label: 'Cornisa', key: 'B', group: 'Adornos', help: 'Clic en un bloque para ponerle una cornisa arriba.' },
   { id: 'window', label: 'Ventana', key: 'V', group: 'Adornos', help: 'Clic en una cara lateral visible de un bloque (las que miran a la cámara en la vista 0).' },
   { id: 'arch', label: 'Arco', key: 'A', group: 'Adornos', help: 'Bloque con arco, como los bloques: R cambia su dirección.' },
@@ -434,7 +435,7 @@ export class Editor {
         const ok = block.walk && (tool !== 'button' || !block.mech);
         return { ok, cell: cellOf(block), shape: 'top', block, why: ok ? '' : 'Tiene que ser un camino' };
       }
-      case 'lighthouse': case 'dome': {
+      case 'lighthouse': case 'dome': case 'spire': {
         if (!block || !top || block.mech) return null;
         const cell: Vec3 = [block.x, block.y + 1, block.z];
         return { ok: !occupied.has(k(cell)), cell: cellOf(block), shape: 'top', block };
@@ -500,7 +501,7 @@ export class Editor {
       }
       case 'start': return this.change(() => (this.draft.start = c));
       case 'goal': return this.change(() => (this.draft.goal = c));
-      case 'lighthouse': case 'dome':
+      case 'lighthouse': case 'dome': case 'spire':
         return this.change(() => this.decor.push({ type: tool, at: [c[0], c[1] + 1, c[2]] }));
       case 'band':
         if (this.decor.some(d => d.type === 'band' && same(d.at, c))) return;
@@ -537,7 +538,7 @@ export class Editor {
       const [removed] = this.draft.blocks.splice(i, 1);
       // Adornos y botones de esa casilla
       this.draft.decor = this.decor.filter(d =>
-        !same(d.at, c) && !((d.type === 'dome' || d.type === 'lighthouse') && same(d.at, [c[0], c[1] + 1, c[2]])));
+        !same(d.at, c) && !((d.type === 'dome' || d.type === 'spire' || d.type === 'lighthouse') && same(d.at, [c[0], c[1] + 1, c[2]])));
       this.draft.buttons = this.buttons.filter(b => !same(b.at, c));
       // La columna automática se va con su camino
       if (this.autoColumn && removed.kind !== 'base') {

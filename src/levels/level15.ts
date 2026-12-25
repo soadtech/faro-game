@@ -8,6 +8,7 @@ import { line } from './helpers';
  */
 export const level15: LevelDef = {
   title: 'El Faro Mayor',
+  finale: true,
   start: [3, 0, 1],
   goal: [4, 6, 5],
   rotateView: true,

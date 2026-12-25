@@ -68,6 +68,7 @@ export function levelToCode(def: LevelDef, name: string): string {
     L.push(`  ${key}: [`, ...items.map(i => `    ${i}`), '  ],');
   };
   L.push(`  title: ${str(def.title)},`, `  start: ${vec(def.start)},`, `  goal: ${vec(def.goal)},`);
+  if (def.finale) L.push('  finale: true,');
   if (def.rotateView) L.push('  rotateView: true,');
   if (def.view) L.push(`  view: ${def.view},`);
   if (def.sky) L.push(`  sky: ${skyCode(def.sky)},`);
