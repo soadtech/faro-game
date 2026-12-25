@@ -241,7 +241,7 @@ export class Game {
     this.iso.setYaw(viewYaw(view), true);
     this.iso.setFocus(pts);
     ENV.uFocus.value.copy(center);
-    this.env.setFocus(center, Math.max(size.x, size.z) / 2);
+    this.env.setFocus(center, Math.max(size.x, size.z) / 2, this.level.blocks);
   }
 
   reset() {

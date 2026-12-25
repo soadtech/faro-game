@@ -36,7 +36,12 @@ export class Environment {
   }
 
   /** Recoloca el decorado alrededor del nivel */
-  setFocus(center: THREE.Vector3, radius: number) {
+  /**
+   * "cells": bloques del nivel. Las nubes se colocan donde no atraviesen ninguna
+   * columna: al ir y venir, una nube metida en una columna hace que su base
+   * parezca latir.
+   */
+  setFocus(center: THREE.Vector3, radius: number, cells: readonly { x: number; y: number; z: number }[] = []) {
     this.center.copy(center);
     this.scenery.clear();
     this.far.clear();
@@ -45,10 +50,31 @@ export class Environment {
     this.drifters = [];
     const rnd = mulberry32(7);
 
-    // Mar de nubes alrededor de la base de las columnas
+    // Columnas: para cada (x, z), el bloque más bajo
+    const lowest = new Map<string, { x: number; z: number; y: number }>();
+    for (const c of cells) {
+      const k = `${c.x},${c.z}`, prev = lowest.get(k);
+      if (!prev || c.y < prev.y) lowest.set(k, { x: c.x + 0.5, z: c.z + 0.5, y: c.y });
+    }
+    /** ¿Una nube de este tamaño, en p, tocaría alguna columna (contando su vaivén)? */
+    const hits = (p: THREE.Vector3, size: number) => {
+      const hx = size * 2.2 + 0.6 + 0.7, hz = size * 1.8 + 0.7, top = p.y + size * 0.8;
+      for (const c of lowest.values()) {
+        if (c.y < top && Math.abs(c.x - p.x) < hx && Math.abs(c.z - p.z) < hz) return true;
+      }
+      return false;
+    };
+
+    // Mar de nubes alrededor de la base de las columnas (sin atravesarlas)
     for (let i = 0; i < 16; i++) {
-      const a = rnd() * Math.PI * 2, r = radius * (0.4 + rnd() * 0.9);
-      this.cloud(rnd, new THREE.Vector3(center.x + Math.cos(a) * r, -0.8 - rnd() * 1.8, center.z + Math.sin(a) * r), 0.7 + rnd() * 0.8);
+      const size = 0.7 + rnd() * 0.8, y = -0.8 - rnd() * 1.8;
+      for (let tries = 0; tries < 14; tries++) {
+        const a = rnd() * Math.PI * 2, r = radius * (0.4 + rnd() * 0.9) + tries * 0.35;
+        const p = new THREE.Vector3(center.x + Math.cos(a) * r, y, center.z + Math.sin(a) * r);
+        if (hits(p, size)) continue;
+        this.cloud(rnd, p, size);
+        break;
+      }
     }
     // Nubes y islas lejanas, detrás del nivel (la perspectiva aérea las aclara)
     const far = (a: number, b: number, back: number) =>
