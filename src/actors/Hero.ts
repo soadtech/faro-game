@@ -5,6 +5,9 @@ import type { PathGraph, PathNode } from '../world/PathGraph';
 interface Waypoint { p: THREE.Vector3; jump?: boolean; node?: PathNode }
 
 const SPEED = 2.6; // casillas por segundo
+/** Tamaño de la figura respecto al modelo (el modelo mide unas 0,75 casillas) */
+const SCALE = 1.25;
+const YAW_EULER = new THREE.Euler();
 
 /** Piezas de la figura que se animan (mismos nombres que en el modelo de Blender) */
 interface Parts {
@@ -84,7 +87,7 @@ export class Hero {
   constructor() {
     // Sombra de contacto: un disco oscuro y suave bajo los pies
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.2, 20),
+      new THREE.CircleGeometry(0.2 * SCALE, 20),
       new THREE.MeshBasicMaterial({ color: 0x5a2a2a, transparent: true, opacity: 0.22, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
@@ -97,6 +100,7 @@ export class Hero {
   refreshFigure() {
     if (this.parts) this.body.remove(this.parts.root);
     const root = Hero.model ? Hero.model.clone(true) : proceduralFigure();
+    root.scale.setScalar(SCALE);
     const find = (name: string) => root.getObjectByName(name) ?? new THREE.Group();
     const feet = [find('FootL'), find('FootR')];
     this.parts = {
@@ -177,11 +181,18 @@ export class Hero {
   }
 
   private animateBody(dt: number, t: number, animate: boolean, travelled: number) {
+    // Si algo la ha girado desde fuera (viajar en una rueda y bajarse), adopta ese
+    // giro. Al devolverla a la escena, Three.js puede expresar un giro de más de 90°
+    // como «volteo en X y Z»: hay que leerlo entero, no solo rotation.y
+    YAW_EULER.setFromQuaternion(this.mesh.quaternion, 'YXZ');
+    const ext = Math.atan2(Math.sin(YAW_EULER.y - this.yaw), Math.cos(YAW_EULER.y - this.yaw));
+    if (Math.abs(ext) > 1e-4) { this.yaw += ext; this.yawTarget += ext; }
+
     // Giro suave hacia donde camina (por el lado más corto)
     let d = this.yawTarget - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += animate ? d * Math.min(1, dt * 14) : d;
-    this.mesh.rotation.y = this.yaw;
+    this.mesh.rotation.set(0, this.yaw, 0);
 
     if (!animate) {
       this.body.position.y = 0;

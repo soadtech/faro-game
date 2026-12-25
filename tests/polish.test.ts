@@ -53,3 +53,29 @@ describe('modelo de la farolera', () => {
     expect(face.z).toBeGreaterThan(0);
   });
 });
+
+describe('orientación tras viajar en una rueda', () => {
+  it('camina de frente aunque la rueda la haya girado más de 90°', () => {
+    const lv = new Level(LEVELS[0]);
+    const hero = new Hero();
+    const scene = new THREE.Scene();
+    const pivot = new THREE.Group();
+    scene.add(pivot, hero.mesh);
+    hero.place(lv.startNode);
+    hero.update(1 / 60, 0, true);
+    // Sube a la rueda, que gira 180°, y se baja (como hace Game)
+    pivot.attach(hero.mesh);
+    pivot.rotation.y = Math.PI;
+    pivot.updateMatrixWorld(true);
+    scene.attach(hero.mesh);
+    hero.update(1 / 60, 0, true);
+    // Ahora anda en una dirección: tras girarse, su «adelante» (+Z local) apunta hacia allí
+    const target = hero.node.links[0].to;
+    hero.walkTo(lv.graph, target);
+    for (let i = 0; i < 20; i++) hero.update(1 / 60, i / 60, true);
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(hero.mesh.quaternion);
+    const dir = target.center.clone().sub(hero.mesh.position).setY(0).normalize();
+    expect(forward.dot(dir)).toBeGreaterThan(0.9);
+    expect(Math.abs(hero.mesh.rotation.x) + Math.abs(hero.mesh.rotation.z)).toBeLessThan(1e-6);
+  });
+});
