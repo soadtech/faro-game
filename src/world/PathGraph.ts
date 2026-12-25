@@ -67,8 +67,12 @@ export class PathGraph {
           // Si no, vale lo que se ve unido, pero solo si la ilusión se lee bien: la casilla
           // lejana tiene que salir por un borde que mire a la cámara. Si sale por detrás, la
           // pared de la casilla cercana tapa la unión y en pantalla no parece conectada.
+          // Tampoco si el borde de la otra ya está unido de verdad a algo (p. ej. el pie de
+          // una escalera): la ilusión parecería chocar contra lo que hay ahí.
           const v = visible.get(`${screenKey(exit, view)}|${opposite(d)}`)?.n;
-          if (v && v !== n) {
+          const p = v?.ports.get(opposite(d));
+          const taken = !!p && !!real.get(`${p.x},${p.y},${p.z}|${d}`);
+          if (v && v !== n && !taken) {
             const farIsN = depthOf(n.center, view) < depthOf(v.center, view);
             if (facesCamera(farIsN ? d : opposite(d))) hit = v;
           }

@@ -94,4 +94,14 @@ describe('PathGraph', () => {
     expect(lv.collides(0, 3)).toBe(true);  // hacia +z: choca con la base
     expect(lv.collides(0, 2)).toBe(true);  // hacia −x: choca con el camino
   });
+
+  it('no acepta una ilusión en un borde que ya está unido de verdad (pie de una escalera)', () => {
+    // (3,0,0) se ve junto al borde −x de (7,3,3), pero de ese borde ya arranca una escalera
+    const lv = make([
+      { kind: 'path', at: [3, 0, 0] }, { kind: 'path', at: [7, 3, 3] },
+      { kind: 'stair', at: [6, 4, 3], up: '-x' },
+    ]);
+    expect(linked(lv, [7, 3, 3], [6, 4, 3])).toBe(true);
+    expect(linked(lv, [3, 0, 0], [7, 3, 3])).toBe(false);
+  });
 });
