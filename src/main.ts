@@ -2,7 +2,8 @@ import './style.css';
 import { GameAudio } from './audio/GameAudio';
 import { Game } from './core/Game';
 import { LEVELS } from './levels';
-import type { SaveState } from './types';
+import type { Editor } from './editor/Editor';
+import type { LevelDef, SaveState } from './types';
 import { DEFAULT_SKY } from './world/materials';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,8 +42,18 @@ const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 const audio = new GameAudio();
 let winTimer = 0;
 
+// Editor de niveles (solo en desarrollo; en la build no existe)
+let editor: Editor | null = null;
+/** Se está probando el nivel del editor */
+let testing = false;
+
 const game = new Game(stage, {
   onWin: () => {
+    if (testing) {
+      tip('¡Nivel superado! Volviendo al editor…');
+      winTimer = window.setTimeout(() => { if (testing) void openEditor(); }, 2600);
+      return;
+    }
     markDone(game.currentLevel);
     const last = game.currentLevel === game.levelCount - 1;
     $('win-kicker').textContent = last ? 'Todos los niveles completados' : `Nivel ${game.currentLevel + 1} completado`;
@@ -61,7 +72,7 @@ const game = new Game(stage, {
 }, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
 // ---------- Pantallas ----------
-type Screen = 'title' | 'intro' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win';
+type Screen = 'title' | 'intro' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win' | 'editor';
 let screen: Screen = 'title';
 /** A dónde vuelve "Volver" desde niveles, opciones o ayuda */
 let returnTo: Screen = 'title';
@@ -101,6 +112,8 @@ function enterMenu() {
 
 function toTitle() {
   clearTimeout(winTimer);
+  testing = false;
+  document.body.classList.remove('testing');
   game.setPaused(false);
   game.setAttract(true);
   if (game.currentLevel !== nextLevel() || game.snapshot().won) game.load(nextLevel());
@@ -135,23 +148,24 @@ async function playFromTitle() {
 function showBanner() {
   for (const b of document.querySelectorAll<HTMLElement>('.view-btn')) b.hidden = !game.canRotateView;
   $<HTMLButtonElement>('undo').disabled = !game.canUndo;
-  const def = LEVELS[game.currentLevel];
+  const def = game.currentDef;
   const sky = def.sky ?? DEFAULT_SKY;
   document.body.classList.toggle('night', luminance(sky.top) < 0.35);
-  $('banner-num').textContent = `Nivel ${game.currentLevel + 1}`;
+  $('banner-num').textContent = testing ? 'Prueba del editor' : `Nivel ${game.currentLevel + 1}`;
   $('banner-title').textContent = def.title;
   const b = $('banner');
   b.classList.remove('show');
   void b.offsetWidth; // reinicia la animación
   b.classList.add('show');
   // Primer nivel con giro de vista: explica cómo se hace, después del rótulo
-  if (game.canRotateView && !LEVELS.slice(0, game.currentLevel).some(l => l.rotateView)) {
+  if (game.canRotateView && !testing && !LEVELS.slice(0, game.currentLevel).some(l => l.rotateView)) {
     setTimeout(() => tip('Arrastra sobre el cielo o usa la rueda del ratón para girar la vista.'), 2600);
   }
 }
 
 function pause() {
   if (screen !== 'game') return;
+  if (testing) { void openEditor(); return; }
   game.setPaused(true);
   show('paused');
 }
@@ -159,6 +173,39 @@ function pause() {
 function resume() {
   game.setPaused(false);
   show('game');
+}
+
+// ---------- Editor ----------
+async function openEditor() {
+  if (!import.meta.env.DEV) return;
+  clearTimeout(winTimer);
+  if (!editor) {
+    const { Editor } = await import('./editor/Editor');
+    editor = new Editor(game, {
+      play: (def: LevelDef) => {
+        editor!.close();
+        testing = true;
+        document.body.classList.add('testing');
+        tip('');
+        game.loadDef(def);
+        game.setPaused(false);
+        show('game');
+        showBanner();
+      },
+      exit: () => {
+        editor!.close();
+        history.replaceState(null, '', location.pathname + location.search);
+        toTitle();
+      },
+      tip,
+    });
+  }
+  testing = false;
+  document.body.classList.remove('testing', 'night');
+  game.setPaused(false);
+  history.replaceState(null, '', '#editor');
+  show('editor', false);
+  editor.open();
 }
 
 // ---------- Selector de niveles ----------
@@ -232,6 +279,22 @@ on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
+if (import.meta.env.DEV) {
+  // Solo en desarrollo: acceso al editor desde el menú y vuelta desde la prueba
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'm-editor';
+  b.textContent = 'Editor de niveles';
+  $('main-menu').append(b);
+  on('m-editor', () => void openEditor());
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.id = 'ed-back';
+  back.className = 'round';
+  back.textContent = 'Volver al editor';
+  $('hud').append(back);
+  back.addEventListener('click', () => void openEditor());
+}
 on('pause', pause);
 on('p-resume', resume);
 on('p-restart', () => play(game.currentLevel));
@@ -274,6 +337,7 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.un
 addEventListener('keydown', e => {
   if (screen === 'title' && !started) { e.preventDefault(); audio.play('ui'); enterMenu(); return; }
   if (screen === 'intro') { e.preventDefault(); game.skipIntro(); return; }
+  if (screen === 'editor') { if (editor?.handleKey(e)) e.preventDefault(); return; }
   if (e.key === 'Escape') {
     if (screen === 'game') pause();
     else if (screen === 'paused') resume();
@@ -311,6 +375,16 @@ function boot(state: Partial<SaveState> = {}) {
   game.start();
   show('title', false);
   $('press').focus({ preventScroll: true });
+  // Al guardar un nivel, Vite recarga la página: se vuelve directamente al editor
+  if (import.meta.env.DEV && location.hash === '#editor') {
+    started = true;
+    $('press').hidden = true;
+    $('main-menu').hidden = false;
+    void openEditor().then(() => {
+      const flash = sessionStorage.getItem('faro.flash');
+      if (flash) { tip(flash); sessionStorage.removeItem('faro.flash'); }
+    });
+  }
 }
 
 if (hot?.ready) hot.ready(boot);

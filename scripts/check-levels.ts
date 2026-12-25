@@ -4,18 +4,10 @@
  *
  *   npm run check-levels
  */
-import { type Action, solve, walkOnly } from '../src/core/solver';
+import { describeAction as describe, solve, walkOnly } from '../src/core/solver';
 import { LEVELS } from '../src/levels';
 import { Level } from '../src/world/Level';
 
-const describe = (a: Action) => {
-  switch (a.type) {
-    case 'mech': return `en (${a.at}) mover pieza ${a.mech} a ${a.state}${a.ride ? ' (montado)' : ''}`;
-    case 'view': return `en (${a.at}) girar la cámara a la vista ${a.view}`;
-    case 'button': return `pisar el botón de (${a.at})`;
-    case 'goal': return `ir a la meta (${a.at})`;
-  }
-};
 
 let failed = false;
 LEVELS.forEach((def, i) => {

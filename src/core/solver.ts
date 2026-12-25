@@ -40,7 +40,7 @@ export function reachable(level: Level, from: PathNode) {
  * cámara, pisar botones). Andar no cuenta: el personaje puede ir gratis a
  * cualquier casilla conectada. Deja el nivel como estaba.
  */
-export function solve(level: Level, start: PuzzleState, limit = 200000): Solution | null {
+export function solve(level: Level, start: PuzzleState, limit = 200000, stats?: { explored: number; exhausted: boolean }): Solution | null {
   const original: PuzzleState = { states: level.mechs.map(m => m.state), view: level.view, hero: start.hero };
   const visits = new Map<string, { prev: string | null; action: Action | null }>([[id(start), { prev: null, action: null }]]);
   const queue = [start];
@@ -103,6 +103,7 @@ export function solve(level: Level, start: PuzzleState, limit = 200000): Solutio
   }
 
   level.applyState(original.states, original.view);
+  if (stats) { stats.explored = visits.size; stats.exhausted = !found && visits.size >= limit; }
   if (!found) return null;
   const actions: Action[] = [{ type: 'goal', at: found.goal }];
   for (let k: string | null = found.key; k; k = visits.get(k)!.prev) {
@@ -118,4 +119,14 @@ export function walkOnly(level: Level, start: PuzzleState) {
   const here = level.graph.get(...start.hero);
   const goal = level.goalNode;
   return !!here && !!goal && reachable(level, here).includes(goal);
+}
+
+/** Texto de una acción, para el comprobador y el editor */
+export function describeAction(a: Action): string {
+  switch (a.type) {
+    case 'mech': return `En (${a.at.join(', ')}): mover la pieza ${a.mech + 1} al estado ${a.state}${a.ride ? ', montado en ella' : ''}`;
+    case 'view': return `En (${a.at.join(', ')}): girar la cámara a la vista ${a.view}`;
+    case 'button': return `Pisar el botón de (${a.at.join(', ')})`;
+    case 'goal': return `Ir a la meta (${a.at.join(', ')})`;
+  }
 }

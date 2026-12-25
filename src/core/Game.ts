@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Hero } from '../actors/Hero';
 import { IsoCamera } from '../camera/IsoCamera';
 import { LEVELS } from '../levels';
-import type { SaveState, SoundEvent, Vec3 } from '../types';
+import type { LevelDef, SaveState, SoundEvent, Vec3 } from '../types';
 import type { Block } from '../world/Block';
 import { QUARTER, viewYaw } from '../world/grid';
 import { Environment } from '../world/Environment';
@@ -38,7 +38,11 @@ export class Game {
   private marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private clock = new THREE.Clock();
   private level!: Level;
+  private def!: LevelDef;
+  /** Índice en LEVELS, o -1 para un nivel suelto (el borrador del editor) */
   private levelIndex = 0;
+  /** Modo editor: el juego no responde a toques ni teclas */
+  private editing = false;
   private won = false;
   private move: Move | null = null;
   private drag: { mech: Mechanism; last: ScreenPoint } | null = null;
@@ -112,7 +116,7 @@ export class Game {
         if (d) this.moveTo(d.mech, d.mech.snapValue());
       },
       onTap: hit => this.tap(hit),
-      cursor: hit => (freeMech(hit) && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' :
+      cursor: hit => (this.editing ? 'crosshair' : freeMech(hit) && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' :
         this.canRotateView && this.canMove() ? 'grab' : 'default'),
       onWheel: d => this.wheel(d),
     });
@@ -135,16 +139,32 @@ export class Game {
   get canRotateView() { return !!this.level?.def.rotateView; }
   get canUndo() { return this.undoStack.length > 0; }
 
+  // Acceso para el editor
+  get camera() { return this.iso.camera; }
+  get world() { return this.scene; }
+  get currentLevelObject() { return this.level; }
+  get currentDef() { return this.def; }
+
   load(index: number, state: Partial<SaveState> = {}) {
-    this.level?.dispose();
     this.levelIndex = Math.min(Math.max(0, index), LEVELS.length - 1);
-    const def = LEVELS[this.levelIndex];
+    this.setup(LEVELS[this.levelIndex], state, false);
+  }
+
+  /** Carga un nivel que no está en la lista (el del editor). keepCamera: no reencuadra. */
+  loadDef(def: LevelDef, state: Partial<SaveState> = {}, opts: { keepCamera?: boolean } = {}) {
+    this.levelIndex = -1;
+    this.setup(def, state, !!opts.keepCamera);
+  }
+
+  private setup(def: LevelDef, state: Partial<SaveState>, keepCamera: boolean) {
+    this.level?.dispose();
+    this.def = def;
     this.level = new Level(def);
     this.scene.add(this.level.root);
     applySky(def.sky);
 
     const states = this.level.mechs.map((m, i) => state.states?.[i] ?? m.state);
-    const view = def.rotateView ? (state.view ?? this.level.view) : this.level.view;
+    const view = def.rotateView || this.editing ? (state.view ?? this.level.view) : this.level.view;
     this.level.applyState(states, view);
 
     this.move = null;
@@ -154,27 +174,61 @@ export class Game {
     this.hinted = null;
     this.hero.stop();
     this.scene.attach(this.hero.mesh);
-    this.hero.place((state.hero && this.level.graph.get(...state.hero)) || this.level.startNode);
+    // En el editor puede que el inicio aún no sea caminable: entonces no hay personaje
+    const startNode = (state.hero && this.level.graph.get(...state.hero)) || this.level.graph.get(...def.start);
+    this.hero.mesh.visible = !!startNode;
+    if (startNode) this.hero.place(startNode);
     this.marker.material.opacity = 0;
     this.won = !!state.won;
+    this.viewDrag = null;
 
+    if (!keepCamera) this.refocus(view);
+    if (this.won) this.events.onWin();
+    this.events.onChange();
+  }
+
+  /** Encuadra la cámara en el nivel y recoloca el decorado (sin argumento, en la vista actual) */
+  refocus(view = this.level.view) {
     const pts = this.level.fitPoints();
+    if (pts.length < 2) pts.push(new THREE.Vector3(-3, -1, -3), new THREE.Vector3(4, 3, 4));
     const box = new THREE.Box3().setFromPoints(pts);
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     this.iso.setYaw(viewYaw(view), true);
     this.iso.setFocus(pts);
-    this.viewDrag = null;
     ENV.uFocus.value.copy(center);
     this.env.setFocus(center, Math.max(size.x, size.z) / 2);
-
-    if (this.won) this.events.onWin();
-    this.events.onChange();
   }
 
   reset() {
-    this.load(this.levelIndex);
+    if (this.levelIndex >= 0) this.load(this.levelIndex);
+    else this.loadDef(this.def);
   }
+
+  /** Activa o quita el modo editor */
+  setEditing(on: boolean) {
+    this.editing = on;
+    this.hero.stop();
+    this.move = null;
+    this.drag = null;
+    this.pendingView = null;
+    this.clearHint();
+    this.won = false;
+    this.zoomTarget = 1;
+  }
+
+  /** Editor: cambia la vista sin pasar por las reglas del nivel */
+  setView(v: number, animate = true) {
+    this.level.applyState(this.level.mechs.map(m => m.state), v);
+    this.iso.setYaw(this.nearestYaw(v), !animate || !this.animate);
+  }
+
+  /** Editor: acercar o alejar la cámara */
+  setZoom(z: number) {
+    this.zoomTarget = Math.min(3, Math.max(0.3, z));
+  }
+
+  get zoom() { return this.zoomTarget; }
 
   snapshot(): SaveState {
     const n = this.hero.node;
@@ -311,7 +365,7 @@ export class Game {
 
   private canMove() {
     return !this.paused && !this.intro && !this.hero.moving && !this.move && !this.iso.revealing &&
-      !this.iso.turning && !this.viewDrag && !this.won;
+      !this.iso.turning && !this.viewDrag && !this.won && !this.editing;
   }
 
   private pushUndo() {
@@ -367,7 +421,7 @@ export class Game {
 
   /** Rueda o trackpad: al acumular un golpe completo, un cuarto de vuelta */
   private wheel(delta: number) {
-    if (!this.canRotateView) return;
+    if (!this.canRotateView || this.editing) return;
     if (this.wheelIdle > 0.25) { this.wheelAccum = 0; this.wheelSpent = false; } // gesto nuevo
     this.wheelIdle = 0;
     if (this.wheelSpent || !this.canMove()) { this.wheelAccum = 0; return; }
@@ -379,7 +433,7 @@ export class Game {
   }
 
   private tap(hit: Hit | undefined) {
-    if (this.iso.revealing || this.iso.turning || this.won || this.move || this.intro > 0) return;
+    if (this.iso.revealing || this.iso.turning || this.won || this.move || this.intro > 0 || this.editing) return;
     const node = this.topNodeOf(hit);
     if (!node) return;
     this.marker.position.copy(node.center).setY(node.center.y + 0.01);

@@ -3,7 +3,7 @@ import type { ButtonDef, LevelDef } from '../types';
 import type { Block } from './Block';
 import { buildDecor, type Decor } from './decor';
 import { key, topOf } from './grid';
-import { BOX, MAT, glowSprite } from './materials';
+import { BOX, MAT, SHARED, glowSprite, share } from './materials';
 import type { Mechanism } from './Mechanism';
 import { PathGraph, type PathNode } from './PathGraph';
 import { Rotor } from './Rotor';
@@ -12,7 +12,7 @@ import { Slider } from './Slider';
 
 interface Button { def: ButtonDef; plate: THREE.Mesh; glow: THREE.Sprite }
 
-const PLATE_GEO = new THREE.CylinderGeometry(0.3, 0.32, 0.08, 24);
+const PLATE_GEO = share(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 24));
 
 /** Construye un nivel a partir de sus datos y mantiene su grafo de caminos */
 export class Level {
@@ -23,6 +23,8 @@ export class Level {
   readonly mechs: Mechanism[] = [];
   readonly pickables: THREE.Object3D[] = [];
   readonly graph = new PathGraph();
+  /** Objetos del decorado (el editor los toca para borrarlos); userData.decor = índice en def.decor */
+  readonly decorObjects: THREE.Object3D[] = [];
   /** Vista isométrica actual (0–3): decide qué caminos se ven unidos */
   view: number;
   private buttons: Button[] = [];
@@ -72,11 +74,13 @@ export class Level {
       this.buttons.push({ def: bd, plate, glow });
     }
 
-    for (const dd of def.decor ?? []) {
+    (def.decor ?? []).forEach((dd, i) => {
       const d = buildDecor(dd);
+      d.object.traverse(o => (o.userData.decor = i));
       this.decor.push(d);
+      this.decorObjects.push(d.object);
       this.root.add(d.object);
-    }
+    });
 
     // Meta: una chispa de luz flotando sobre un halo
     const [gx, gy, gz] = def.goal;
@@ -155,8 +159,15 @@ export class Level {
     for (const m of this.mechs) for (const k of m.knobs) k.scale.setScalar(s);
   }
 
+  /** Quita el nivel de la escena y libera lo que es solo suyo (lo compartido se queda) */
   dispose() {
-    // La geometría compartida entre niveles se queda; Three.js la vuelve a subir si hace falta
     this.root.removeFromParent();
+    const free = (o: { dispose(): void }) => { if (!SHARED.has(o)) o.dispose(); };
+    this.root.traverse(o => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points || o instanceof THREE.Line)) return;
+      // Todos los Sprite de Three.js comparten una misma geometría interna: esa no se toca
+      if (!(o instanceof THREE.Sprite)) free(o.geometry);
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) free(m);
+    });
   }
 }

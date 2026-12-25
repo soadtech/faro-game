@@ -24,7 +24,8 @@ src/
   main.ts              arranque y botones de la interfaz
   core/Game.ts         bucle, escena, rotaciones, victoria
   core/Input.ts        toques y arrastres circulares sobre objetos 3D
-  core/solver.ts       solucionador (pistas, check-levels y tests)
+  core/solver.ts       solucionador (pistas, check-levels, editor y tests)
+  editor/              editor de niveles (solo en desarrollo) y serializador a .ts
   camera/IsoCamera.ts  cámara ortográfica isométrica y vista "revelar el truco"
   world/PathGraph.ts   grafo de caminos: conecta lo que SE VE contiguo
   world/Level.ts       construye un nivel a partir de sus datos
@@ -42,7 +43,22 @@ src/
 public/models/         modelos .glb exportados de Blender
 ```
 
-## Añadir un nivel
+## Editor de niveles
+
+Con `npm run dev`, en el menú principal aparece **Editor de niveles** (en la build no existe).
+
+- Herramientas a la izquierda (atajos 1–0, X, F, C, B, V, A): bloques, escaleras, ruedas,
+  deslizadores, botones, inicio, meta y adornos. Clic en una cara pone el bloque al lado;
+  clic en la rejilla lo pone a la altura de la rejilla (`[` y `]`). Mayús+clic o clic derecho borra.
+- `R` gira la orientación (escaleras, ruedas, arcos), `Q`/`E` giran la vista, rueda = zoom,
+  `Ctrl+Z` / `Ctrl+Mayús+Z` deshacer y rehacer, `P` probar, `Ctrl+S` guardar.
+- Las conexiones de la vista actual se dibujan en directo: blancas las reales, doradas las ilusiones.
+- El panel **Análisis** resuelve el nivel en cada cambio y muestra la solución más corta, o avisa
+  si no tiene solución o si se gana sin hacer nada.
+- **Guardar** escribe `src/levels/<nombre>.ts` y lo añade a `LEVELS`. Vite recarga la página y
+  el editor vuelve solo. El borrador se conserva en el navegador entre sesiones.
+
+## Añadir un nivel a mano
 
 1. Crea `src/levels/levelN.ts` con un `LevelDef`: bloques (también `stair`/`ramp` con `up`),
    rotores, deslizadores (`locked` = solo los mueven botones), botones, decorado, cielo,

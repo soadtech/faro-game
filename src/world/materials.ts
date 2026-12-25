@@ -147,6 +147,10 @@ export const MAT = {
 /** Geometría compartida por todos los bloques */
 export const BOX = new THREE.BoxGeometry(1, 1, 1);
 
+/** Geometrías, materiales y texturas compartidos entre niveles: no se liberan al cambiar de nivel */
+export const SHARED = new WeakSet<object>([BOX, ...Object.values(MAT)]);
+export const share = <T extends object>(o: T) => { SHARED.add(o); return o; };
+
 let glowTex: THREE.Texture | null = null;
 
 /** Halo de luz suave (sprite aditivo) para farolillos y el faro */
@@ -154,15 +158,17 @@ export function glowSprite(color: number, scale: number, opacity = 1) {
   if (!glowTex && typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
-    const g = c.getContext('2d')!;
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.25, 'rgba(255,255,255,.5)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    glowTex = new THREE.CanvasTexture(c);
-    glowTex.colorSpace = THREE.SRGBColorSpace;
+    const g = c.getContext('2d'); // puede no existir (tests sin canvas): entonces, halo sin textura
+    if (g) {
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.25, 'rgba(255,255,255,.5)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      glowTex = share(new THREE.CanvasTexture(c));
+      glowTex.colorSpace = THREE.SRGBColorSpace;
+    }
   }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,

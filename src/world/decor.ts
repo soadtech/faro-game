@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { DecorDef, Vec3 } from '../types';
-import { MAT, facet, glowSprite } from './materials';
+import { MAT, facet, glowSprite, share } from './materials';
 
 /** Pieza decorativa: no se camina ni se toca, solo se ve */
 export interface Decor {
@@ -20,7 +20,7 @@ const ARCH_GEO = (() => {
   s.lineTo(0.9, 0);
   s.absarc(0.5, 0, 0.4, 0, Math.PI, false);
   s.lineTo(0, 0);
-  return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 18 });
+  return share(new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 18 }));
 })();
 
 /** Ventana con remate de medio punto */
@@ -31,10 +31,10 @@ const WINDOW_GEO = (() => {
   s.lineTo(0.13, 0.28);
   s.absarc(0, 0.28, 0.13, 0, Math.PI, false);
   s.lineTo(-0.13, 0);
-  return new THREE.ShapeGeometry(s, 12);
+  return share(new THREE.ShapeGeometry(s, 12));
 })();
 
-const BAND_GEO = new THREE.BoxGeometry(1.1, 0.1, 1.1);
+const BAND_GEO = share(new THREE.BoxGeometry(1.1, 0.1, 1.1));
 
 export function buildDecor(def: DecorDef): Decor {
   switch (def.type) {
