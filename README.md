@@ -68,9 +68,6 @@ El juego es una web estática (todo queda en `dist/`), instalable como app y jug
 
 - **itch.io**: `npm run package` genera `faro-web.zip`. En itch.io crea un proyecto
   de tipo HTML, sube el zip y marca «This file will be played in the browser».
-- **GitHub Pages**: sube el repositorio a GitHub, activa Pages en
-  Settings → Pages → Source: *GitHub Actions*, y cada push a `main` lo publica
-  (antes pasa los tests y comprueba los niveles; ver `.github/workflows/pages.yml`).
 - **Docker / Dokploy**: el `Dockerfile` construye el juego con Node y lo sirve con
   nginx en el puerto 80 (`nginx.conf`: caché larga para `assets/`, sin caché para
   `index.html` y `sw.js`). En Dokploy: aplicación desde el repositorio, tipo de
