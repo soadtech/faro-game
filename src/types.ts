@@ -26,6 +26,8 @@ export interface RotorDef {
   tiles: [number, number][];
   /** Orientación inicial en cuartos de vuelta (0–3) */
   orient: number;
+  /** Solo la mueven los botones (no se puede arrastrar) */
+  locked?: boolean;
 }
 
 export interface SliderDef {
@@ -38,6 +40,8 @@ export interface SliderDef {
   max: number;
   /** Posición inicial */
   pos: number;
+  /** Solo la mueven los botones (no se puede arrastrar) */
+  locked?: boolean;
 }
 
 /** Colores del cielo (y tinte de la escena) de un nivel */

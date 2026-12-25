@@ -79,6 +79,7 @@ export function solve(level: Level, start: PuzzleState, limit = 200000): Solutio
 
       // Mover una pieza un paso (si está encima, viaja con ella)
       level.mechs.forEach((m, i) => {
+        if (m.locked) return;
         level.applyState(s.states, s.view);
         const block = level.graph.get(...at)!.block;
         for (const ns of m.neighborStates()) {

@@ -41,21 +41,26 @@ export class PathGraph {
       this.nodes.set(key(n.x, n.y, n.z), n);
     }
 
-    // Para cada punto de pantalla y dirección, la casilla visible (la más cercana)
+    // Para cada punto de pantalla y dirección, la casilla visible (la más cercana).
+    // También cada borde por su posición real en 3D.
     const visible = new Map<string, { n: PathNode; depth: number }>();
+    const real = new Map<string, PathNode>();
     for (const n of this.nodes.values()) {
       const depth = depthOf(n.center, view);
       for (const [d, p] of n.ports) {
         const k = `${screenKey(p, view)}|${d}`;
         const prev = visible.get(k);
         if (!prev || depth > prev.depth) visible.set(k, { n, depth });
+        real.set(`${p.x},${p.y},${p.z}|${d}`, n);
       }
     }
 
     for (const n of this.nodes.values()) {
       for (const [d, exit] of n.ports) {
-        const hit = visible.get(`${screenKey(exit, view)}|${opposite(d)}`);
-        if (hit && hit.n !== n) n.links.push({ to: hit.n, exit, enter: hit.n.ports.get(opposite(d))! });
+        // Lo que está unido de verdad siempre conecta; si no, vale lo que se ve unido
+        const hit = real.get(`${exit.x},${exit.y},${exit.z}|${opposite(d)}`) ??
+          visible.get(`${screenKey(exit, view)}|${opposite(d)}`)?.n;
+        if (hit && hit !== n) n.links.push({ to: hit, exit, enter: hit.ports.get(opposite(d))! });
       }
     }
   }

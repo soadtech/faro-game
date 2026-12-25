@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check-levels": "vite build --ssr scripts/check-levels.ts --outDir node_modules/.levelcheck --emptyOutDir --logLevel error && node node_modules/.levelcheck/check-levels.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "links": "vite build --ssr scripts/links.ts --outDir node_modules/.links --emptyOutDir --logLevel error && node node_modules/.links/links.js"
   },
   "dependencies": {
     "three": "^0.188.0"

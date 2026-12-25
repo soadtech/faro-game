@@ -19,9 +19,10 @@ export class Slider extends Mechanism {
     this.def = def;
     this.axis = AXES[def.axis];
     this.initialState = def.pos;
+    this.locked = !!def.locked;
 
     for (const [x, y, z] of def.tiles) {
-      const mesh = new THREE.Mesh(BOX, MAT.rotor);
+      const mesh = new THREE.Mesh(BOX, def.locked ? MAT.linked : MAT.rotor);
       mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
       const block: Block = { x, y, z, walk: true, mesh, mech: this, base: [x, y, z] };
       mesh.userData.block = block;
@@ -34,8 +35,10 @@ export class Slider extends Mechanism {
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), MAT.knob);
     if (def.axis === 'x') knob.position.set(kx + 0.5, ky + 0.5, kz + 1.08);
     else knob.position.set(kx + 1.08, ky + 0.5, kz + 0.5);
-    this.addPart(knob);
-    this.knobs.push(knob);
+    if (!def.locked) {
+      this.addPart(knob);
+      this.knobs.push(knob);
+    }
 
     this.buildRails();
     this.reset();

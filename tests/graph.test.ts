@@ -64,10 +64,18 @@ describe('PathGraph', () => {
     for (const l of stair.links) expect([stair.ports.get(0), stair.ports.get(1)]).toContain(l.exit);
   });
 
-  it('solo se enlaza con la casilla visible, no con la que queda detrás', () => {
-    // (1,0,0) es vecina de (0,0,0); (2,1,1) cae en el mismo sitio de pantalla pero más cerca de la cámara
+  it('entre dos ilusiones en el mismo punto gana la de delante', () => {
+    // (2,1,1) y (3,2,2) se ven en el mismo sitio junto a (0,0,0); (3,2,2) está más cerca de la cámara
+    const lv = make([{ kind: 'path', at: [0, 0, 0] }, { kind: 'path', at: [2, 1, 1] }, { kind: 'path', at: [3, 2, 2] }]);
+    expect(linked(lv, [0, 0, 0], [3, 2, 2])).toBe(true);
+    expect(linked(lv, [0, 0, 0], [2, 1, 1])).toBe(false);
+    const lv2 = make([{ kind: 'path', at: [0, 0, 0] }, { kind: 'path', at: [1, 0, 1] }, { kind: 'path', at: [2, 1, 1] }]);
+    expect(linked(lv2, [0, 0, 0], [2, 1, 1])).toBe(true);
+  });
+
+  it('una unión real gana a una ilusión que la tapa', () => {
     const lv = make([{ kind: 'path', at: [0, 0, 0] }, { kind: 'path', at: [1, 0, 0] }, { kind: 'path', at: [2, 1, 1] }]);
-    expect(linked(lv, [0, 0, 0], [2, 1, 1])).toBe(true);
-    expect(linked(lv, [0, 0, 0], [1, 0, 0])).toBe(false);
+    expect(linked(lv, [0, 0, 0], [1, 0, 0])).toBe(true);
+    expect(linked(lv, [0, 0, 0], [2, 1, 1])).toBe(false);
   });
 });

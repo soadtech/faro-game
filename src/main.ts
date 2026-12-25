@@ -53,7 +53,10 @@ const game = new Game(stage, {
     winTimer = window.setTimeout(() => { if (screen === 'game') show('win'); }, 2600);
   },
   onTip: tip,
-  onChange: () => hot?.snapshot?.(() => game.snapshot()),
+  onChange: () => {
+    hot?.snapshot?.(() => game.snapshot());
+    $<HTMLButtonElement>('undo').disabled = !game.canUndo;
+  },
   onSound: (e, v) => audio.play(e, v),
 }, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
@@ -130,6 +133,8 @@ async function playFromTitle() {
 }
 
 function showBanner() {
+  for (const b of document.querySelectorAll<HTMLElement>('.view-btn')) b.hidden = !game.canRotateView;
+  $<HTMLButtonElement>('undo').disabled = !game.canUndo;
   const def = LEVELS[game.currentLevel];
   const sky = def.sky ?? DEFAULT_SKY;
   document.body.classList.toggle('night', luminance(sky.top) < 0.35);
@@ -235,6 +240,10 @@ on('w-title', toTitle);
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => { audio.play('ui'); show(returnTo); });
 
 $('move').addEventListener('click', () => game.moveNearest());
+$('undo').addEventListener('click', () => game.undo());
+$('hint').addEventListener('click', () => game.hint());
+$('view-left').addEventListener('click', () => game.rotateView(-1));
+$('view-right').addEventListener('click', () => game.rotateView(1));
 revealBtn.addEventListener('click', () => {
   const r = game.toggleReveal();
   revealBtn.setAttribute('aria-pressed', String(r));
@@ -268,7 +277,12 @@ addEventListener('keydown', e => {
     return;
   }
   if (screen === 'game') {
-    if (e.key === 'r' || e.key === 'R') game.moveNearest();
+    const k = e.key.toLowerCase();
+    if (k === 'r') game.moveNearest();
+    else if (k === 'q') game.rotateView(-1);
+    else if (k === 'e') game.rotateView(1);
+    else if (k === 'z' || e.key === 'Backspace') game.undo();
+    else if (k === 'h') game.hint();
     return;
   }
   // Flechas: mover la selección entre las opciones de la pantalla

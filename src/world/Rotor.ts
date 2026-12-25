@@ -15,11 +15,13 @@ export class Rotor extends Mechanism {
     super();
     this.def = def;
     this.initialState = def.orient;
+    this.locked = !!def.locked;
+    const tileMat = def.locked ? MAT.linked : MAT.rotor;
     const [px, py, pz] = def.pivot;
     this.group.position.set(px + 0.5, py, pz + 0.5);
 
     for (const [lx, lz] of def.tiles) {
-      const mesh = new THREE.Mesh(BOX, MAT.rotor);
+      const mesh = new THREE.Mesh(BOX, tileMat);
       mesh.position.set(lx, 0.5, lz);
       const block: Block = { x: 0, y: py, z: 0, walk: true, mesh, mech: this, lx, lz };
       mesh.userData.block = block;
@@ -34,8 +36,12 @@ export class Rotor extends Mechanism {
     peg.position.set(0.8, 0.12, 0);
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), MAT.knob);
     knob.position.set(0.8, 0.38, 0);
-    for (const m of [wheel, peg, knob]) this.addPart(m);
-    this.knobs.push(knob);
+    this.addPart(wheel);
+    // Sin manivela si está bloqueada: no se puede girar a mano
+    if (!def.locked) {
+      for (const m of [peg, knob]) this.addPart(m);
+      this.knobs.push(knob);
+    }
 
     this.reset();
   }

@@ -18,6 +18,8 @@ export abstract class Mechanism {
   readonly knobs: THREE.Object3D[] = [];
   value = 0;
   state = 0;
+  /** Solo la mueven los botones */
+  locked = false;
   /** Cuánto vale un estado en unidades de "value" */
   abstract readonly unit: number;
   protected abstract readonly initialState: number;

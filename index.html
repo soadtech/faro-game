@@ -18,6 +18,24 @@
     <button id="pause" class="round" type="button" aria-label="Pausa">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
     </button>
+    <button id="hint" class="round" type="button" aria-label="Pista">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+      <span>Pista</span>
+    </button>
+    <div class="actions-left">
+      <button id="undo" class="round" type="button" aria-label="Deshacer" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        <span>Deshacer</span>
+      </button>
+      <button id="view-left" class="round view-btn" type="button" aria-label="Girar la vista a la izquierda" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/></svg>
+        <span>Vista</span>
+      </button>
+      <button id="view-right" class="round view-btn" type="button" aria-label="Girar la vista a la derecha" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+        <span>Vista</span>
+      </button>
+    </div>
     <div id="banner" aria-live="polite"><span id="banner-num"></span><span id="banner-title"></span></div>
     <div class="actions-hud">
       <button id="reveal" class="round" type="button" aria-pressed="false" aria-label="Revelar el truco">
@@ -78,9 +96,12 @@
       <li><b>Arrastra</b> las piezas turquesa: las ruedas giran, los carros y ascensores se deslizan.</li>
       <li><b>Si dos caminos se ven unidos, lo están.</b> Da igual que en 3D estén lejos.</li>
       <li><b>Súbete a una pieza</b> antes de moverla y viajarás con ella.</li>
+      <li><b>Las escaleras</b> suben una altura; <b>los botones</b> del suelo mueven piezas a distancia al pisarlos.</li>
+      <li><b>En algunos niveles puedes girar la vista</b>: lo que se ve unido cambia con el ángulo.</li>
+      <li><b>¿Atascado?</b> Usa Deshacer o pide una Pista.</li>
       <li><b>Llega al faro</b> para encenderlo y pasar de nivel.</li>
     </ul>
-    <p class="keys">Teclado: <kbd>R</kbd> mueve la pieza más cercana · <kbd>Esc</kbd> pausa</p>
+    <p class="keys">Teclado: <kbd>R</kbd> mover pieza · <kbd>Q</kbd> <kbd>E</kbd> girar vista · <kbd>Z</kbd> deshacer · <kbd>H</kbd> pista · <kbd>Esc</kbd> pausa</p>
     <nav class="menu small"><button type="button" data-back>Volver</button></nav>
   </section>
 

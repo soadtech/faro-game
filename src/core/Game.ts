@@ -82,7 +82,7 @@ export class Game {
     };
 
     new Input(this.renderer.domElement, () => this.iso.camera, () => this.level.pickables, {
-      canDrag: hit => !!mechOf(hit) && this.canMove(),
+      canDrag: hit => !!mechOf(hit) && !mechOf(hit)!.locked && this.canMove(),
       onDragStart: (hit, p) => {
         const mech = mechOf(hit);
         if (!mech) return;
@@ -104,7 +104,7 @@ export class Game {
         if (d) this.moveTo(d.mech, d.mech.snapValue());
       },
       onTap: hit => this.tap(hit),
-      cursor: hit => (mechOf(hit) && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' : 'default'),
+      cursor: hit => (mechOf(hit) && !mechOf(hit)!.locked && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' : 'default'),
     });
 
     const resize = () => {
@@ -233,9 +233,10 @@ export class Game {
 
   /** Mueve un paso la pieza más cercana al personaje */
   moveNearest() {
-    if (!this.canMove() || !this.level.mechs.length) return;
+    const free = this.level.mechs.filter(m => !m.locked);
+    if (!this.canMove() || !free.length) return;
     const p = this.hero.mesh.getWorldPosition(new THREE.Vector3());
-    const mech = this.level.mechs.reduce((a, b) => (a.center().distanceTo(p) <= b.center().distanceTo(p) ? a : b));
+    const mech = free.reduce((a, b) => (a.center().distanceTo(p) <= b.center().distanceTo(p) ? a : b));
     this.pushUndo();
     this.beginMove(mech);
     this.moveTo(mech, mech.nextValue(), 0.4);

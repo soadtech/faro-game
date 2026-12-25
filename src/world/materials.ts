@@ -129,6 +129,8 @@ export const MAT = {
   trim: facet(0xfff8ee, { x: 0xf9dcc6, z: 0xe5ad9c }),
   rotor: facet(0x5cc0b3, { x: 0x35948f, z: 0x226a70 }),
   wheel: facet(0x2c7f84, { x: 0x1f6369, z: 0x174c55 }),
+  /** Piezas que solo mueven los botones (mismo tono que los botones) */
+  linked: facet(0xf8b48c, { x: 0xe48c6c, z: 0xb86658 }),
   dome: facet(0x6fcbbd, { x: 0x45a39c, z: 0x2d7b7d }),
   knob: facet(0xffc768, { emissive: 0x3a1c00 }),
   window: facet(0x2a4a55, { x: 0x23404b, z: 0x1c3540 }),
