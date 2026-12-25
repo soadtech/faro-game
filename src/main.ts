@@ -1,10 +1,16 @@
+// Fuentes incluidas en el juego: funcionan sin conexión y no se piden a terceros
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cinzel/700.css';
+import '@fontsource/josefin-sans/400.css';
+import '@fontsource/josefin-sans/600.css';
+import '@fontsource/josefin-sans/700.css';
 import './style.css';
 import { GameAudio } from './audio/GameAudio';
 import { Game } from './core/Game';
 import { Tutorial } from './ui/Tutorial';
 import { LEVELS } from './levels';
 import type { Editor } from './editor/Editor';
-import type { LevelDef, SaveState } from './types';
+import type { LevelDef, SaveState, SoundEvent } from './types';
 import { DEFAULT_SKY } from './world/materials';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,6 +39,18 @@ function tip(text: string, ms = 4000) {
   tipEl.textContent = text;
   clearTimeout(tipTimer);
   if (text) tipTimer = window.setTimeout(() => (tipEl.textContent = ''), ms);
+}
+
+// ---------- Vibración (móviles) ----------
+const HAPTICS_KEY = 'faro.haptics';
+const canVibrate = 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
+let haptics = localStorage.getItem(HAPTICS_KEY) !== 'off';
+const BUZZ: Partial<Record<SoundEvent, number | number[]>> = {
+  settle: 8, press: 18, blocked: [12, 40, 12], win: [20, 60, 20, 60, 40], illusion: 6,
+};
+function buzz(e: SoundEvent) {
+  const p = BUZZ[e];
+  if (canVibrate && haptics && p !== undefined) navigator.vibrate(p);
 }
 
 // ---------- Juego y audio ----------
@@ -69,7 +87,7 @@ const game = new Game(stage, {
     hot?.snapshot?.(() => game.snapshot());
     $<HTMLButtonElement>('undo').disabled = !game.canUndo;
   },
-  onSound: (e, v) => audio.play(e, v),
+  onSound: (e, v) => { audio.play(e, v); buzz(e); },
 }, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -310,6 +328,27 @@ on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
+const hapticsBtn = $<HTMLButtonElement>('haptics');
+hapticsBtn.hidden = !canVibrate;
+const hapticsLabel = () => (hapticsBtn.textContent = `Vibración: ${haptics ? 'sí' : 'no'}`);
+hapticsLabel();
+on('haptics', () => {
+  haptics = !haptics;
+  try { localStorage.setItem(HAPTICS_KEY, haptics ? 'on' : 'off'); } catch { /* sin almacenamiento */ }
+  hapticsLabel();
+  buzz('press');
+});
+
+// Al cambiar de app o bloquear el móvil: pausa y silencio
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (!testing) pause(); audio.suspend(); } else audio.resume();
+});
+
+// App instalable y sin conexión (solo en la versión publicada)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && isSecureContext) {
+  addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* sin soporte: se juega igual */ }); });
+}
+
 on('reset-tutorial', () => { tutorial.reset(); tip('Los tutoriales volverán a aparecer.'); });
 if (import.meta.env.DEV) {
   // Solo en desarrollo: acceso al editor desde el menú y vuelta desde la prueba

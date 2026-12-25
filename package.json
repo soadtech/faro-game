@@ -10,9 +10,13 @@
     "typecheck": "tsc --noEmit",
     "check-levels": "vite build --ssr scripts/check-levels.ts --outDir node_modules/.levelcheck --emptyOutDir --logLevel error && node node_modules/.levelcheck/check-levels.js",
     "test": "vitest run",
-    "links": "vite build --ssr scripts/links.ts --outDir node_modules/.links --emptyOutDir --logLevel error && node node_modules/.links/links.js"
+    "links": "vite build --ssr scripts/links.ts --outDir node_modules/.links --emptyOutDir --logLevel error && node node_modules/.links/links.js",
+    "package": "npm run build && rm -f faro-web.zip && cd dist && zip -qr ../faro-web.zip . && cd .. && echo \"Listo: faro-web.zip (s\u00fabelo a itch.io como juego HTML)\"",
+    "icons": "python3 scripts/make-icons.py"
   },
   "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/josefin-sans": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

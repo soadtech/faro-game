@@ -5,9 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Faro, prototipo isométrico</title>
 <meta name="claude:search" content="Videojuego de puzles isométrico con geometría imposible, hecho con Three.js, con pantalla de título, menú, selector de niveles y opciones de sonido. Guías a un farolero por pasarelas giratorias, carros y ascensores que solo conectan vistos desde el ángulo justo, hasta encender un faro. Estilo low-poly de colores planos con cielos de atardecer, mañana y noche sobre un mar de nubes. Puzle de ilusiones ópticas al estilo de los dibujos de Escher.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#12343b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Faro">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 </head>
 <body data-screen="title">
 <main id="stage">
@@ -84,6 +89,7 @@
     </div>
     <nav class="menu small">
       <button id="fullscreen" type="button">Pantalla completa</button>
+      <button id="haptics" type="button" hidden>Vibración: sí</button>
       <button id="reset-tutorial" type="button">Volver a ver los tutoriales</button>
       <button type="button" data-back>Volver</button>
     </nav>

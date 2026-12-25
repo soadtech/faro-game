@@ -43,6 +43,19 @@ src/
 public/models/         modelos .glb exportados de Blender
 ```
 
+## Publicar
+
+El juego es una web estática (todo queda en `dist/`), instalable como app y jugable sin conexión.
+
+- **itch.io**: `npm run package` genera `faro-web.zip`. En itch.io crea un proyecto
+  de tipo HTML, sube el zip y marca «This file will be played in the browser».
+- **GitHub Pages**: sube el repositorio a GitHub, activa Pages en
+  Settings → Pages → Source: *GitHub Actions*, y cada push a `main` lo publica
+  (antes pasa los tests y comprueba los niveles; ver `.github/workflows/pages.yml`).
+- **Cualquier hosting**: `npm run build` y sube el contenido de `dist/`.
+
+Los iconos se generan con `npm run icons` (script en Python sin dependencias).
+
 ## Editor de niveles
 
 Con `npm run dev`, en el menú principal aparece **Editor de niveles** (en la build no existe).

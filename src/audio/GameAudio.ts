@@ -54,6 +54,15 @@ export class GameAudio {
     if (this.ctx!.state !== 'running') void this.ctx!.resume();
   }
 
+  /** Silencia todo mientras la app está en segundo plano */
+  suspend() {
+    if (this.ctx?.state === 'running') void this.ctx.suspend();
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
   setMusic(v: number) { this.settings.music = v; this.applySettings(); }
   setSfx(v: number) { this.settings.sfx = v; this.applySettings(); }
 
