@@ -26,6 +26,7 @@ import type { PathNode } from '../world/PathGraph';
 import { Slider } from '../world/Slider';
 import { Input, type Hit } from './Input';
 import { type Action, solve } from './solver';
+import { Lamp, Mirror } from '../world/Light';
 
 export interface GameEvents {
   onWin(): void;
@@ -548,6 +549,15 @@ export class Game {
 
   private tap(hit: Hit | undefined) {
     if (this.iso.revealing || this.iso.turning || this.won || this.move || this.intro > 0 || this.editing) return;
+    // Tocar un foco o un espejo lo gira un cuarto de vuelta (más fácil que arrastrar en el móvil)
+    const spin = freeMech(hit);
+    if ((spin instanceof Lamp || spin instanceof Mirror) && this.canMove()) {
+      this.clearHint();
+      this.pushUndo();
+      this.beginMove(spin);
+      this.moveTo(spin, spin.valueForState(spin.neighborStates()[0]), 0.3);
+      return;
+    }
     const node = this.topNodeOf(hit);
     if (!node) return;
     this.marker.position.copy(node.center).setY(node.center.y + 0.02);

@@ -8,6 +8,9 @@ import { Mechanism, type ScreenPoint, type ToScreen } from './Mechanism';
 const BASE_GEO = share(new THREE.CylinderGeometry(0.32, 0.38, 0.14, 8));
 const KNOB_GEO = share(new THREE.SphereGeometry(0.11, 14, 10));
 const PEG_GEO = share(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8));
+// Zona invisible para tocar la pieza: en el móvil la manivela es muy pequeña
+const HIT_GEO = share(new THREE.SphereGeometry(0.55, 10, 8));
+const HIT_MAT = share(new THREE.MeshBasicMaterial({ visible: false }));
 
 /**
  * Pieza que gira sobre su propia casilla en cuartos de vuelta (foco o espejo).
@@ -36,6 +39,13 @@ abstract class Spinner extends Mechanism {
     // La celda queda ocupada (sin malla propia: la pieza ya se ve)
     const block: Block = { x, y, z, walk: false, mesh: base, mech: this };
     this.blocks.push(block);
+    if (!locked) {
+      const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
+      hit.position.y = 0.55;
+      hit.userData.mech = this;
+      this.group.add(hit);
+      this.pickables.push(hit);
+    }
   }
 
   /** Manivela para girarla a mano (no la tienen las que mueven los botones) */

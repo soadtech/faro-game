@@ -13,8 +13,8 @@ const TEXT: Record<Kind, string> = {
   slider: 'Arrastra el asa a lo largo del raíl para mover la plataforma.',
   button: 'Pisa el botón: mueve una pieza a distancia.',
   view: 'Arrastra sobre el cielo para girar la vista.',
-  lamp: 'Gira el foco con su manivela: el cristal que ilumina se vuelve sólido.',
-  mirror: 'Gira el espejo para desviar la luz hacia otro lado.',
+  lamp: 'Toca el foco para girarlo: el cristal que ilumina se vuelve sólido.',
+  mirror: 'Toca el espejo para girarlo y desviar la luz hacia otro lado.',
 };
 const ORDER: Kind[] = ['walk', 'rotor', 'slider', 'button', 'view', 'lamp', 'mirror'];
 /** Qué pieza enseña cada gesto de arrastre */
