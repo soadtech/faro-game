@@ -523,6 +523,9 @@ function boot(state: Partial<SaveState> = {}) {
   const winAt = import.meta.env.DEV && /^#win=(\d+)@(\d+(\.\d+)?)$/.exec(location.hash);
   if (winAt) { play(Number(winAt[1])); setTimeout(() => { game.debugWin(Number(winAt[2])); clearTimeout(winTimer); }, 400); }
   // Depuración: #story=40 abre la cinemática en el segundo 40
+  // Depuración: #level=11 abre directamente el nivel 11
+  const levelAt = import.meta.env.DEV && /^#level=(\d+)$/.exec(location.hash);
+  if (levelAt) play(Number(levelAt[1]) - 1);
   const storyAt = import.meta.env.DEV && /^#story=(\d+(\.\d+)?)$/.exec(location.hash);
   if (storyAt) void playStory(() => show('title'), Number(storyAt[1]));
   if (import.meta.env.DEV && location.hash === '#editor') {

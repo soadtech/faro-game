@@ -43,6 +43,14 @@ al encender cada faro (la niebla se retira).
   diagonales al tocarlos.
 - Las **pasarelas de cristal** solo son sólidas mientras el haz las atraviesa.
   Sin luz se ven translúcidas y no se puede pisar sobre ellas.
+- Las **piezas que se mueven cortan la luz**: una rueda, un deslizador o un
+  ascensor en mitad del haz lo detiene. Es el núcleo de los niveles 11 y 12:
+  la pieza que te lleva hasta el puente es la misma que lo deja a oscuras, y hay
+  que apartarla después de usarla.
+
+Niveles del capítulo III: 9 «El puente de cristal» (girar un foco), 10 «El espejo
+de dos puentes» (repartir la luz), 11 «La rueda que corta la luz» (rueda + espejo)
+y 12 «El ascensor y el espejo» (ascensor + botón que gira el espejo).
 - El haz avanza por el aire y por el cristal; se detiene al chocar con cualquier
   otro bloque.
 - La luz es física, no hace trucos de perspectiva. Las ilusiones siguen siendo
