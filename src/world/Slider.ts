@@ -11,7 +11,7 @@ export class Slider extends Mechanism {
   readonly unit = 1;
   protected readonly initialState: number;
   private def: SliderDef;
-  private axis: THREE.Vector3;
+  readonly axis: THREE.Vector3;
   private dir = 1;
 
   constructor(def: SliderDef) {

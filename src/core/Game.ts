@@ -5,6 +5,7 @@ import { LEVELS } from '../levels';
 import type { LevelDef, SaveState, SoundEvent, Vec3 } from '../types';
 import type { Block } from '../world/Block';
 import { QUARTER, viewYaw } from '../world/grid';
+import { Effects } from '../world/Effects';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
 import { ENV, applySky } from '../world/materials';
@@ -35,6 +36,8 @@ export class Game {
   private iso = new IsoCamera();
   private hero = new Hero();
   private env = new Environment();
+  private fx = new Effects();
+  private followPt = new THREE.Vector3();
   private marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private clock = new THREE.Clock();
   private level!: Level;
@@ -70,7 +73,8 @@ export class Game {
     this.events = events;
     this.animate = !opts.reduceMotion;
 
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // En móviles, algo menos de resolución: mucho más fluido y apenas se nota
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.75 : 2));
     container.prepend(this.renderer.domElement);
 
     // Sin luces: los materiales "facet" pintan cada cara con su tono (ver materials.ts)
@@ -81,12 +85,17 @@ export class Game {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }),
     );
     this.marker.rotation.x = -Math.PI / 2;
-    this.scene.add(this.marker, this.hero.mesh);
+    this.scene.add(this.marker, this.hero.mesh, this.fx.root);
 
     this.hero.onArrive = n => { if (n === this.level.goalNode) this.win(); };
     this.hero.onBlocked = () => {
       this.sound('blocked');
       this.events.onTip('Ese camino aún no está conectado. Prueba a mover alguna pieza o a girar la vista.');
+    };
+    this.hero.onIllusion = (_from, to) => {
+      if (!this.animate) return;
+      this.fx.sparkle(to, 7);
+      this.sound('illusion');
     };
     this.hero.onStep = n => {
       this.sound('step');
@@ -183,6 +192,8 @@ export class Game {
     this.marker.material.opacity = 0;
     this.won = !!state.won;
     this.viewDrag = null;
+    this.fx.clear();
+    this.iso.setFollow(this.editing ? null : this.followPt);
 
     if (!keepCamera) this.refocus(view);
     if (this.won) this.events.onWin();
@@ -250,6 +261,8 @@ export class Game {
       }
       this.updateZoom(dt);
       this.updateIntro(dt);
+      if (this.hero.mesh.visible) this.hero.mesh.getWorldPosition(this.followPt);
+      this.fx.update(dt);
       this.iso.update(dt, this.animate);
       this.env.setYaw(this.iso.currentYaw); // lo lejano acompaña a la cámara en todo momento
       this.updateView();
@@ -354,6 +367,11 @@ export class Game {
   }
 
   // ---------- Internos ----------
+
+  /** Posición en pantalla (píxeles de la ventana) de un punto del mundo */
+  screenOf(p: THREE.Vector3): ScreenPoint {
+    return this.toScreen(p);
+  }
 
   private toScreen = (p: THREE.Vector3): ScreenPoint => {
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -461,6 +479,7 @@ export class Game {
     this.pushUndo();
     const mech = this.level.mechs[b.mech];
     this.sound('press');
+    if (this.animate) this.fx.ring(n.center, 0xffd08a, 0.8);
     this.beginMove(mech);
     this.moveTo(mech, mech.valueForState(b.state), 0.6);
   }
@@ -501,6 +520,10 @@ export class Game {
       this.events.onTip('Ahí no cabe: chocaría con otro bloque.');
       this.moveTo(mech, mech.valueForState(from), 0.3);
       return;
+    }
+    // Polvo al encajar en una posición nueva
+    if (this.animate && from !== null && mech.state !== from) {
+      for (const b of mech.blocks) this.fx.puff(new THREE.Vector3(b.x + 0.5, b.y + 1, b.z + 0.5), 3);
     }
     this.moveFrom = null;
     this.sound('settle');
@@ -566,6 +589,12 @@ export class Game {
   private win() {
     this.won = true;
     this.clearHint();
+    this.hero.celebrate();
+    if (this.animate) {
+      const g = this.level.goalNode?.center ?? this.hero.mesh.position;
+      this.fx.sparkle(g, 26, 0xffd27a, 0.7);
+      this.fx.ring(g, 0xffe2a8, 1.4);
+    }
     this.sound('win');
     this.events.onWin();
     this.events.onChange();

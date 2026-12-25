@@ -1,6 +1,7 @@
 import './style.css';
 import { GameAudio } from './audio/GameAudio';
 import { Game } from './core/Game';
+import { Tutorial } from './ui/Tutorial';
 import { LEVELS } from './levels';
 import type { Editor } from './editor/Editor';
 import type { LevelDef, SaveState } from './types';
@@ -28,10 +29,10 @@ const playLabel = () => (done.size > 0 && done.size < LEVELS.length ? 'Continuar
 
 // ---------- Avisos ----------
 let tipTimer = 0;
-function tip(text: string) {
+function tip(text: string, ms = 4000) {
   tipEl.textContent = text;
   clearTimeout(tipTimer);
-  if (text) tipTimer = window.setTimeout(() => (tipEl.textContent = ''), 4000);
+  if (text) tipTimer = window.setTimeout(() => (tipEl.textContent = ''), ms);
 }
 
 // ---------- Juego y audio ----------
@@ -70,6 +71,30 @@ const game = new Game(stage, {
   },
   onSound: (e, v) => audio.play(e, v),
 }, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tutorial = new Tutorial(game, { tip, playing: () => screen === 'game' && !game.introPlaying });
+
+// Fundido con los colores del cielo del nivel que viene
+const fadeEl = document.createElement('div');
+fadeEl.id = 'fade';
+stage.append(fadeEl);
+let fadingNow = false;
+function fadeThrough(index: number, fn: () => void) {
+  if (reduceMotion || fadingNow) { if (!fadingNow) fn(); return; }
+  fadingNow = true;
+  const sky = LEVELS[index]?.sky ?? DEFAULT_SKY;
+  fadeEl.style.background = `linear-gradient(${hex(sky.top)}, ${hex(sky.mid)} 55%, ${hex(sky.low)})`;
+  document.body.classList.add('fading');
+  setTimeout(() => {
+    fn();
+    // Dos fotogramas para que el nivel nuevo ya esté pintado antes de descubrirlo
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.body.classList.remove('fading');
+      fadingNow = false;
+    }));
+  }, 380);
+}
 
 // ---------- Pantallas ----------
 type Screen = 'title' | 'intro' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win' | 'editor';
@@ -112,6 +137,7 @@ function enterMenu() {
 
 function toTitle() {
   clearTimeout(winTimer);
+  tutorial.stop();
   testing = false;
   document.body.classList.remove('testing');
   game.setPaused(false);
@@ -127,11 +153,17 @@ function play(index: number) {
   revealBtn.setAttribute('aria-pressed', 'false');
   tip('');
   // Desde el título, el nivel de fondo ya está cargado: se juega tal cual
-  if (index !== game.currentLevel || game.snapshot().won || (screen !== 'title' && screen !== 'intro')) game.load(index);
-  game.setPaused(false);
-  game.setAttract(false);
-  show('game');
-  showBanner();
+  const fromTitle = screen === 'title' || screen === 'intro';
+  const reload = index !== game.currentLevel || game.snapshot().won || !fromTitle;
+  const go = () => {
+    if (reload) game.load(index);
+    game.setPaused(false);
+    game.setAttract(false);
+    show('game');
+    showBanner();
+  };
+  if (reload && !fromTitle) fadeThrough(index, go);
+  else go();
 }
 
 /** Desde el título: el faro se enciende antes de empezar a jugar */
@@ -157,10 +189,8 @@ function showBanner() {
   b.classList.remove('show');
   void b.offsetWidth; // reinicia la animación
   b.classList.add('show');
-  // Primer nivel con giro de vista: explica cómo se hace, después del rótulo
-  if (game.canRotateView && !testing && !LEVELS.slice(0, game.currentLevel).some(l => l.rotateView)) {
-    setTimeout(() => tip('Arrastra sobre el cielo o usa la rueda del ratón para girar la vista.'), 2600);
-  }
+  // Si el nivel trae una mecánica nueva, la mano la enseña después del rótulo
+  if (!testing) tutorial.begin();
 }
 
 function pause() {
@@ -179,6 +209,7 @@ function resume() {
 async function openEditor() {
   if (!import.meta.env.DEV) return;
   clearTimeout(winTimer);
+  tutorial.stop();
   if (!editor) {
     const { Editor } = await import('./editor/Editor');
     editor = new Editor(game, {
@@ -279,6 +310,7 @@ on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
+on('reset-tutorial', () => { tutorial.reset(); tip('Los tutoriales volverán a aparecer.'); });
 if (import.meta.env.DEV) {
   // Solo en desarrollo: acceso al editor desde el menú y vuelta desde la prueba
   const b = document.createElement('button');

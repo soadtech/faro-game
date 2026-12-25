@@ -85,6 +85,10 @@ export class GameAudio {
       case 'ui': return this.bell(BELLS[5], t, 0.022, 0.35);
       case 'ignite': return this.ignite(t);
       case 'view': return this.whoosh(t);
+      case 'illusion':
+        // Dos notas altas y suaves al cruzar una unión imposible
+        this.bell(84, t, 0.035, 1.6);
+        return this.bell(91, t + 0.09, 0.025, 1.4);
       case 'press':
         this.thump(t, 0.25, 220);
         return this.bell(78, t + 0.04, 0.05, 1.2);

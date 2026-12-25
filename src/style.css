@@ -136,3 +136,17 @@ kbd{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--ink)
 body.testing #ed-back{display:grid}
 body.testing #pause{display:none}
 body.testing #ed-back{left:max(16px,env(safe-area-inset-left))}
+
+/* ---------- Tutorial: mano que enseña el gesto ---------- */
+#hand{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .3s;z-index:5}
+#hand.show{opacity:1}
+#hand svg{position:absolute;left:-8px;top:-4px;width:46px;height:46px;fill:#fff6ea;stroke:#12343b;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 3px 6px #0005);transform-origin:8px 4px;transition:transform .15s}
+#hand.down svg{transform:scale(.86)}
+#hand .ripple{position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;border:3px solid #fff6ea;opacity:0;transform:scale(.4)}
+#hand.down .ripple{animation:ripple .6s ease-out}
+@keyframes ripple{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.4)}}
+
+/* ---------- Fundido entre niveles ---------- */
+#fade{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .38s ease;z-index:4}
+body.fading #fade{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#hand svg,#fade{transition:none}#hand.down .ripple{animation:none}}

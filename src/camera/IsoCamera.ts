@@ -21,10 +21,19 @@ export class IsoCamera {
   /** Giro actual y objetivo sobre Y (las cuatro vistas isométricas) */
   private yaw = 0;
   private yawTarget = 0;
+  /** Seguimiento suave del personaje: desplaza un poco el encuadre hacia él */
+  private follow: THREE.Vector3 | null = null;
+  private pan = new THREE.Vector2();
+  private frame = { cx: 0, cy: 0, w: 1, h: 1 };
 
   get revealing() { return this.target !== 0; }
   get turning() { return Math.abs(this.yaw - this.yawTarget) > 1e-4; }
   get currentYaw() { return this.yaw; }
+
+  /** Punto que la cámara acompaña ligeramente (null: encuadre fijo) */
+  setFollow(p: THREE.Vector3 | null) {
+    this.follow = p;
+  }
 
   /** Gira hasta "yaw"; con jump, de golpe */
   setYaw(yaw: number, jump = false) {
@@ -50,6 +59,7 @@ export class IsoCamera {
   }
 
   update(dt: number, animate: boolean) {
+    this.updatePan(dt, animate);
     if (this.turning) {
       const d = this.yawTarget - this.yaw;
       const step = animate ? Math.sign(d) * Math.max(Math.abs(d) * Math.min(1, dt * 5), dt * 0.6) : d;
@@ -80,8 +90,31 @@ export class IsoCamera {
     let w = (x1 - x0) * PADDING, h = (y1 - y0) * PADDING;
     if (w / h > this.aspect) h = w / this.aspect; else w = h * this.aspect;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    cam.left = cx - w / 2; cam.right = cx + w / 2;
-    cam.top = cy + h / 2; cam.bottom = cy - h / 2;
+    this.frame = { cx, cy, w, h };
+    this.project();
+  }
+
+  private project() {
+    const cam = this.camera, { cx, cy, w, h } = this.frame;
+    cam.left = cx - w / 2 + this.pan.x; cam.right = cx + w / 2 + this.pan.x;
+    cam.top = cy + h / 2 + this.pan.y; cam.bottom = cy - h / 2 + this.pan.y;
     cam.updateProjectionMatrix();
+  }
+
+  /** Acerca el centro del encuadre al personaje, como mucho un 5 % (sin sacar el nivel de pantalla) */
+  private updatePan(dt: number, animate: boolean) {
+    let tx = 0, ty = 0;
+    if (this.follow && !this.revealing) {
+      const { cx, cy, w, h } = this.frame;
+      const p = this.tmp.copy(this.follow).applyMatrix4(this.camera.matrixWorldInverse);
+      const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+      tx = lim((p.x - cx) * 0.15, w * 0.05);
+      ty = lim((p.y - cy) * 0.15, h * 0.05);
+    }
+    const k = animate ? Math.min(1, dt * 1.5) : 1;
+    const nx = this.pan.x + (tx - this.pan.x) * k, ny = this.pan.y + (ty - this.pan.y) * k;
+    if (Math.abs(nx - this.pan.x) + Math.abs(ny - this.pan.y) < 1e-5) return;
+    this.pan.set(nx, ny);
+    this.project();
   }
 }
