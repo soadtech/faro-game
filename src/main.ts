@@ -180,16 +180,10 @@ function openPanel(p: 'levels' | 'options' | 'help') {
 }
 
 // ---------- Título ----------
-let started = false;
-function enterMenu() {
-  if (started) return;
-  started = true;
-  audio.unlock();
-  $('press').hidden = true;
-  $('main-menu').hidden = false;
+/** Pone al día el menú principal: "Jugar" o "Continuar", y "Ver el final" si está todo completado */
+function refreshMenu() {
   $('m-play').textContent = playLabel();
   $('m-ending').hidden = done.size < LEVELS.length;
-  focusables()[0]?.focus({ preventScroll: true });
 }
 
 function toTitle() {
@@ -202,8 +196,7 @@ function toTitle() {
   game.setPaused(false);
   game.setAttract(true);
   if (game.currentLevel !== nextLevel() || game.snapshot().won) game.load(nextLevel());
-  $('m-play').textContent = playLabel();
-  $('m-ending').hidden = done.size < LEVELS.length;
+  refreshMenu();
   show('title');
 }
 
@@ -400,10 +393,8 @@ fsBtn.addEventListener('click', () => {
 
 // ---------- Botones ----------
 const on = (id: string, fn: () => void) => $(id).addEventListener('click', () => { audio.play('ui'); fn(); });
-on('press', enterMenu);
 on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
-on('m-story', () => void playStory(() => show('title')));
 on('m-ending', () => void playStory(() => show('title'), 0, 'ending'));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
@@ -485,7 +476,6 @@ stage.addEventListener('pointerdown', () => { if (screen === 'intro') game.skipI
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.unlock(), true);
 
 addEventListener('keydown', e => {
-  if (screen === 'title' && !started) { e.preventDefault(); audio.play('ui'); enterMenu(); return; }
   if (screen === 'intro') { e.preventDefault(); game.skipIntro(); return; }
   if (screen === 'story') { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); story.skip(); } return; }
   if (screen === 'editor') { if (editor?.handleKey(e)) e.preventDefault(); return; }
@@ -525,7 +515,8 @@ function boot(state: Partial<SaveState> = {}) {
   game.setAttract(true);
   game.start();
   show('title', false);
-  $('press').focus({ preventScroll: true });
+  refreshMenu();
+  focusables()[0]?.focus({ preventScroll: true });
   // Al guardar un nivel, Vite recarga la página: se vuelve directamente al editor
   // Depuración: #win=3@1.5 gana el nivel 4 y congela el encendido del faro en el segundo 1,5
   const winAt = import.meta.env.DEV && /^#win=(\d+)@(\d+(\.\d+)?)$/.exec(location.hash);
@@ -540,9 +531,6 @@ function boot(state: Partial<SaveState> = {}) {
   const endingAt = import.meta.env.DEV && /^#ending=(\d+(\.\d+)?)$/.exec(location.hash);
   if (endingAt) void playStory(() => show('title'), Number(endingAt[1]), 'ending');
   if (import.meta.env.DEV && location.hash === '#editor') {
-    started = true;
-    $('press').hidden = true;
-    $('main-menu').hidden = false;
     void openEditor().then(() => {
       const flash = sessionStorage.getItem('faro.flash');
       if (flash) { tip(flash); sessionStorage.removeItem('faro.flash'); }
