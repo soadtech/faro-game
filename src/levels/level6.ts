@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 /**
  * Un botón tiende el puente; al otro lado, la rueda apunta lejos de la torre
@@ -10,8 +10,10 @@ export const level6: LevelDef = {
   title: 'La rueda del vigía',
   start: [0, 0, 0],
   goal: [9, 3, 7],
+  spark: [9, 1, -1],
   sky: { top: 0x3c6e8f, mid: 0x9ec4c9, low: 0xf2dcc0, sun: [0.78, 0.7] },
   blocks: [
+    ...column(9, -1, 1),      // repisa de la chispa
     ...line('path', [0, 0, 0], [2, 0, 0]),      // inicio
     ...line('base', [0, -4, 0], [0, -1, 0]),
     ...line('base', [2, -4, 0], [2, -1, 0]),

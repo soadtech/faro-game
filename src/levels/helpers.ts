@@ -29,3 +29,8 @@ export function tower(x: number, z: number, top: number, roof: 'dome' | 'spire' 
 export function city(...towers: ReturnType<typeof tower>[]) {
   return { blocks: towers.flatMap(t => t.blocks), decor: towers.flatMap(t => t.decor) };
 }
+
+/** Columna caminable: bases desde y = -3 y una casilla de camino (o lo que se pida) arriba, en "top" */
+export function column(x: number, z: number, top: number, kind: BlockKind = 'path'): BlockDef[] {
+  return [...(top > -3 ? line('base', [x, -3, z], [x, top - 1, z]) : []), { kind, at: [x, top, z] }];
+}

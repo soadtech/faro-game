@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 /**
  * El cristal lleva a ninguna parte… salvo si se mira desde otro lado: girando
@@ -10,9 +10,11 @@ export const level14: LevelDef = {
   title: 'El cristal desde el otro lado',
   start: [0, 0, 0],
   goal: [1, 2, 7],
+  spark: [-1, 2, 6],
   rotateView: true,
   sky: { top: 0x0c1430, mid: 0x223260, low: 0x56679a, sun: [0.3, 0.84], tint: 0x8a92c4 },
   blocks: [
+    ...column(-1, 6, 2),      // repisa de la chispa
     ...line('path', [0, 0, 0], [1, 0, 0]),        // orilla de salida
     ...line('base', [0, -3, 0], [0, -1, 0]),
     ...line('base', [1, -3, 0], [1, -1, 0]),

@@ -30,7 +30,7 @@ export class PathGraph {
   private nodes = new Map<string, PathNode>();
   view = 0;
 
-  rebuild(blocks: readonly Block[], view: number) {
+  rebuild(blocks: readonly Block[], view: number, portals: readonly { a: Cell; b: Cell }[] = []) {
     this.view = view;
     const occupied = new Set(blocks.map(b => key(b.x, b.y, b.z)));
     this.nodes.clear();
@@ -79,6 +79,14 @@ export class PathGraph {
         }
         if (hit && hit !== n) n.links.push({ to: hit, exit, enter: hit.ports.get(opposite(d))! });
       }
+    }
+
+    // Arcos gemelos: se entra por el centro de uno y se sale por el centro del otro
+    for (const { a, b } of portals) {
+      const na = this.get(a.x, a.y, a.z), nb = this.get(b.x, b.y, b.z);
+      if (!na || !nb || na === nb) continue;
+      na.links.push({ to: nb, exit: na.center.clone(), enter: nb.center.clone() });
+      nb.links.push({ to: na, exit: nb.center.clone(), enter: na.center.clone() });
     }
   }
 

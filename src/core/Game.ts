@@ -32,6 +32,10 @@ export interface GameEvents {
   onTip(text: string): void;
   /** El estado guardable ha cambiado */
   onChange(): void;
+  /** Ha recogido la chispa de luz del nivel */
+  onSpark?(): void;
+  /** La chispa de este nivel ya se recogió en otra partida */
+  isSparkTaken?(index: number): boolean;
   /** Algo que debe sonar; value es la velocidad de movimiento en 'turn' */
   onSound?(e: SoundEvent, value?: number): void;
 }
@@ -111,7 +115,17 @@ export class Game {
     // Modelo de Blender: llega en segundo plano y sustituye a la figura por código
     void Hero.loadModel(`${import.meta.env.BASE_URL}models/farolera.glb`).then(ok => ok && this.hero.refreshFigure());
 
-    this.hero.onArrive = n => { if (n === this.level.goalNode) this.win(); };
+    this.hero.onArrive = n => {
+      this.takeSpark(n);
+      this.lightBeacon(n);
+      if (n !== this.level.goalNode) return;
+      if (this.level.beaconsLeft) {
+        const k = this.level.beaconsLeft;
+        this.events.onTip(k === 1 ? 'El faro sigue a oscuras: falta un brasero por encender.' : `El faro sigue a oscuras: faltan ${k} braseros por encender.`);
+        return;
+      }
+      this.win();
+    };
     this.hero.onBlocked = () => {
       this.sound('blocked');
       this.events.onTip('Ese camino aún no está conectado. Prueba a mover alguna pieza o a girar la vista.');
@@ -123,6 +137,8 @@ export class Game {
     };
     this.hero.onStep = n => {
       this.sound('step');
+      this.takeSpark(n);
+      this.lightBeacon(n);
       this.pressButton(n);
     };
 
@@ -201,6 +217,7 @@ export class Game {
     const states = this.level.mechs.map((m, i) => state.states?.[i] ?? m.state);
     const view = def.rotateView || this.editing ? (state.view ?? this.level.view) : this.level.view;
     this.level.applyState(states, view);
+    this.level.setBeaconMask(state.won ? ~0 : state.beacons ?? 0);
 
     this.move = null;
     this.drag = null;
@@ -215,6 +232,7 @@ export class Game {
     if (startNode) this.hero.place(startNode);
     this.marker.material.opacity = 0;
     this.won = !!state.won;
+    this.setSparkTaken(this.levelIndex >= 0 && !!this.events.isSparkTaken?.(this.levelIndex));
     this.resetIgnite();
     this.viewDrag = null;
     this.fx.clear();
@@ -279,7 +297,7 @@ export class Game {
     const n = this.hero.node;
     return {
       level: this.levelIndex, states: this.level.mechs.map(m => m.state), view: this.level.view,
-      hero: [n.x, n.y, n.z], won: this.won,
+      hero: [n.x, n.y, n.z], won: this.won, beacons: this.level.beaconMask,
     };
   }
 
@@ -430,7 +448,7 @@ export class Game {
     this.clearHint();
     const n = this.hero.node;
     const sol = solve(this.level, {
-      states: this.level.mechs.map(m => m.state), view: this.level.view, hero: [n.x, n.y, n.z],
+      states: this.level.mechs.map(m => m.state), view: this.level.view, hero: [n.x, n.y, n.z], mask: this.level.beaconMask,
     }, 60000);
     if (!sol) { this.events.onTip('Desde aquí no hay salida. Prueba a deshacer o reiniciar.'); return; }
     this.showHint(sol.actions[0]);
@@ -637,6 +655,7 @@ export class Game {
     };
     if (a.type === 'goal') { mark(); this.events.onTip('Ya puedes llegar al faro: ve a la casilla marcada.'); return; }
     if (a.type === 'button') { mark(); this.events.onTip('Pisa el botón marcado.'); return; }
+    if (a.type === 'beacon') { mark(); this.events.onTip('Enciende el brasero de la casilla marcada.'); return; }
     if (!atHere && (a.type === 'view' || (a.type === 'mech' && a.ride))) {
       mark();
       this.events.onTip(a.type === 'mech' ? 'Súbete a la casilla marcada antes de mover la pieza.' : 'Ve primero a la casilla marcada.');
@@ -688,6 +707,37 @@ export class Game {
     }
   }
   private freezeAt = Infinity;
+
+  private sparkTaken = false;
+  /** La chispa ya se recogió (en otra partida): no se muestra */
+  setSparkTaken(taken: boolean) {
+    this.sparkTaken = taken;
+    if (this.level.spark) this.level.spark.visible = !taken;
+  }
+  get hasSpark() { return !!this.level.def.spark; }
+
+  /** Pisar un brasero apagado lo enciende (y se queda encendido) */
+  private lightBeacon(n: PathNode) {
+    const k = this.level.beaconAt(n);
+    if (k < 0 || this.level.beaconMask & (1 << k)) return;
+    this.level.setBeaconMask(this.level.beaconMask | (1 << k));
+    this.sound('light');
+    if (this.animate) this.fx.sparkle(n.center.clone().setY(n.center.y + 0.4), 16, 0xffc46b, 0.5);
+    if (!this.level.beaconsLeft) this.events.onTip('Todos los braseros arden: el faro te espera.');
+    this.events.onChange();
+  }
+
+  private takeSpark(n: PathNode) {
+    if (this.sparkTaken || !this.level.spark || n !== this.level.sparkNode) return;
+    this.setSparkTaken(true);
+    this.sound('spark');
+    if (this.animate) {
+      const p = this.level.spark.position.clone();
+      this.fx.sparkle(p, 22, 0xdff0ff, 0.6);
+      this.fx.ring(n.center, 0xcfe6ff, 1.1);
+    }
+    this.events.onSpark?.();
+  }
 
   private resetIgnite() {
     this.winT = -1;

@@ -98,3 +98,26 @@ adorno nuevo `spire`, la aguja):
 Para comprobar que no hay atajos por ilusiones no previstas sirve listar todas
 las uniones de un nivel en cada combinación de piezas y vistas: a ojo, las
 alineaciones en diagonal pasan desapercibidas.
+
+## El juego largo: 36 niveles, siete capítulos
+
+Orden (src/levels/index.ts) y capítulos (src/levels/chapters.ts, definidos por el
+título de su primer nivel, para poder insertar niveles sin renumerar):
+
+| Capítulo | Niveles | Lo nuevo |
+|---|---|---|
+| I · Las islas del alba | 1–3 | Ilusiones básicas |
+| II · La muralla de la mañana | 4–8 | Vista giratoria, botones, ascensores |
+| III · El crepúsculo de cristal | 9–12 | Luz, espejos y cristal |
+| IV · Las islas lejanas | 13–18 | Niveles largos con ciudades |
+| V · Las hogueras del camino | 19–22 | **Braseros**: hay que pisarlos todos antes de que se abra el faro |
+| VI · Los arcos gemelos | 23–28 | **Portales**: entrar en un arco lleva al otro si los dos tienen suelo |
+| VII · La noche del último faro | 29–36 | Todo mezclado; el Faro Mayor (`finale`) cierra el juego |
+
+- **Chispas de luz** (`spark`): coleccionable opcional, fuera del camino de la
+  solución. Se guardan aparte y se cuentan en el menú y en el cartel de victoria.
+- **Progreso por título** (src/core/progress.ts): los títulos deben ser únicos.
+  Las partidas del formato antiguo (por índice) se migran con `LEGACY_ORDER`.
+- Para probar un nivel suelto: `#try=level19` en desarrollo y
+  `npx vite-node scripts/check-one.ts src/levels/level19.ts` (solución, chispa y
+  todas las uniones lejanas: cada una tiene que ser intencionada).

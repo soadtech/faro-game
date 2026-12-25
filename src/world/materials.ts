@@ -166,6 +166,7 @@ export const MAT = {
   rock: facet(0xe7a98c, { x: 0xc9806e, z: 0x9c5c5a }),
   bird: facet(0x7a4d52, { side: THREE.DoubleSide }),
   flag: facet(0xe0765a, { side: THREE.DoubleSide }),
+  spark: facet(0xffffff, { x: 0xe6f2ff, z: 0xcfe2f5, emissive: 0x405060 }),
 };
 
 /** Geometría compartida por todos los bloques */

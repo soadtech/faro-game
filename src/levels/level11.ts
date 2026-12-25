@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 /**
  * La rueda es el único puente hasta el islote, pero en esa posición su punta
@@ -10,8 +10,10 @@ export const level11: LevelDef = {
   title: 'La rueda que corta la luz',
   start: [2, 0, 3],
   goal: [5, 0, 0],
+  spark: [1, 0, -4],
   sky: { top: 0x2a2a55, mid: 0x8a6a9a, low: 0xe2a98f, sun: [0.18, 0.6] },
   blocks: [
+    ...column(1, -4, 0),      // repisa de la chispa
     ...line('path', [2, 0, 1], [2, 0, 3]),        // orilla de salida
     ...line('base', [2, -3, 1], [2, -1, 1]),
     ...line('base', [2, -3, 2], [2, -1, 2]),

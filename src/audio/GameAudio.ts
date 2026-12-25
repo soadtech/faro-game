@@ -102,6 +102,10 @@ export class GameAudio {
         this.thump(t, 0.25, 220);
         return this.bell(78, t + 0.04, 0.05, 1.2);
       case 'light': return this.light(t);
+      case 'spark':
+        // Chispa recogida: arpegio rápido y brillante hacia arriba
+        [84, 88, 91, 96, 100].forEach((m, i) => this.bell(m, t + i * 0.055, 0.045 - i * 0.005, 1.4));
+        return;
       case 'dark':
         // El cristal se apaga: dos notas de vidrio que bajan, muy suaves
         this.bell(86, t, 0.025, 0.9);

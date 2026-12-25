@@ -7,6 +7,7 @@ import { BOX, MAT, SHARED, decal, glowSprite, share } from './materials';
 import type { Mechanism } from './Mechanism';
 import { PathGraph, type PathNode } from './PathGraph';
 import { Lamp, Mirror, traceBeams } from './Light';
+import { BeaconMark, PORTAL_COLORS, PortalMark } from './marks';
 import { Rotor } from './Rotor';
 import { FACING, buildSlope } from './shapes';
 import { Slider } from './Slider';
@@ -28,6 +29,9 @@ export class Level {
   readonly def: LevelDef;
   readonly root = new THREE.Group();
   readonly blocks: Block[] = [];
+  /** Chispa de luz (si el nivel tiene) y el punto sobre el que flota */
+  spark?: THREE.Group;
+  private sparkTop?: THREE.Vector3;
   /** Piezas móviles: rotores, deslizadores, focos y espejos, en ese orden */
   readonly mechs: Mechanism[] = [];
   readonly lamps: Lamp[] = [];
@@ -47,6 +51,11 @@ export class Level {
   private decor: Decor[] = [];
   private goal: THREE.Mesh;
   private goalTop: THREE.Vector3;
+  private goalHalo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private portals: PortalMark[] = [];
+  private beacons: BeaconMark[] = [];
+  /** Braseros encendidos, un bit por brasero */
+  beaconMask = 0;
 
   constructor(def: LevelDef) {
     this.def = def;
@@ -121,7 +130,35 @@ export class Level {
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.copy(this.goalTop).setY(this.goalTop.y + 0.02);
+    this.goalHalo = halo;
     this.root.add(this.goal, halo, this.beams);
+
+    (def.portals ?? []).forEach(({ a, b }, i) => {
+      for (const [k, c] of [a, b].entries()) {
+        const m = new PortalMark(c, PORTAL_COLORS[i % PORTAL_COLORS.length], i + k * 1.7);
+        this.portals.push(m);
+        this.root.add(m.object);
+      }
+    });
+    for (const c of def.beacons ?? []) {
+      const m = new BeaconMark(c);
+      this.beacons.push(m);
+      this.root.add(m.object);
+    }
+
+    // Chispa de luz (coleccionable): una estrellita blanca con halo frío
+    if (def.spark) {
+      const [sx, sy, sz] = def.spark;
+      this.sparkTop = topOf({ x: sx, y: sy, z: sz });
+      this.spark = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), MAT.spark);
+      core.scale.set(0.7, 1.5, 0.7);
+      const cross = core.clone();
+      cross.rotation.z = Math.PI / 2;
+      this.spark.add(core, cross, glowSprite(0xcfe6ff, 0.75, 0.9));
+      this.spark.position.copy(this.sparkTop).setY(this.sparkTop.y + 0.5);
+      this.root.add(this.spark);
+    }
 
     this.rebuild();
   }
@@ -132,7 +169,11 @@ export class Level {
     const blocks = this.lit.size || this.blocks.some(b => b.glass)
       ? this.blocks.filter(b => !b.glass || this.lit.has(key(b.x, b.y, b.z)))
       : this.blocks;
-    this.graph.rebuild(blocks, this.view);
+    const portals = (this.def.portals ?? []).map(({ a, b }) => ({
+      a: { x: a[0], y: a[1], z: a[2] }, b: { x: b[0], y: b[1], z: b[2] },
+    }));
+    this.graph.rebuild(blocks, this.view, portals);
+    for (const p of this.portals) p.setActive(!!this.graph.get(...p.cell));
   }
 
   /** Sigue los haces de luz, enciende el cristal que tocan y dibuja los rayos */
@@ -187,6 +228,30 @@ export class Level {
     const n = this.graph.get(...this.def.start);
     if (!n) throw new Error(`La casilla de inicio ${this.def.start} no es caminable`);
     return n;
+  }
+
+  /** Índice del brasero de esa casilla, o -1 */
+  beaconAt(n: PathNode) {
+    return (this.def.beacons ?? []).findIndex(([x, y, z]) => n.x === x && n.y === y && n.z === z);
+  }
+
+  /** Cuántos braseros quedan por encender */
+  get beaconsLeft() {
+    return this.beacons.filter((_, k) => !(this.beaconMask & (1 << k))).length;
+  }
+
+  setBeaconMask(mask: number) {
+    this.beaconMask = mask & ((1 << this.beacons.length) - 1);
+    this.beacons.forEach((b, k) => b.setLit(!!(this.beaconMask & (1 << k))));
+    // Con braseros apagados, la meta se ve pequeña y apagada
+    const ready = !this.beaconsLeft;
+    this.goal.scale.setScalar(ready ? 1 : 0.55);
+    this.goalHalo.material.opacity = ready ? 0.8 : 0.25;
+  }
+
+  /** Casilla de la chispa, si el nivel tiene */
+  get sparkNode(): PathNode | undefined {
+    return this.def.spark ? this.graph.get(...this.def.spark) : undefined;
   }
 
   get goalNode(): PathNode | undefined {
@@ -249,6 +314,12 @@ export class Level {
     if (!animate) return;
     this.goal.rotation.y += dt * 1.2;
     this.goal.position.y = this.goalTop.y + 0.55 + Math.sin(t * 2) * 0.06;
+    for (const p of this.portals) p.update(t, animate);
+    for (const b of this.beacons) b.update(t, animate);
+    if (this.spark && this.sparkTop) {
+      this.spark.rotation.y += dt * 2;
+      this.spark.position.y = this.sparkTop.y + 0.5 + Math.sin(t * 2.6 + 1) * 0.07;
+    }
     const s = canRotate ? 1 + Math.sin(t * 3) * 0.08 : 1;
     for (const m of this.mechs) for (const k of m.knobs) k.scale.setScalar(s);
   }

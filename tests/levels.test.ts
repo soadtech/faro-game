@@ -11,8 +11,8 @@ describe('niveles', () => {
     it(`nivel ${i + 1} (${def.title}) tiene solución y no se gana sin hacer nada`, () => {
       const lv = new Level(def);
       expect(walkOnly(lv, startOf(lv, def))).toBe(false);
-      expect(solve(lv, startOf(lv, def))).not.toBeNull();
-    });
+      expect(solve(lv, startOf(lv, def), 400000)).not.toBeNull();
+    }, 120000);
   });
 });
 

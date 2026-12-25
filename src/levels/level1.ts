@@ -1,11 +1,13 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 export const level1: LevelDef = {
   title: 'La pasarela del faro',
   start: [0, 0, 0],
   goal: [9, 3, 8],
+  spark: [8, 0, -1],
   blocks: [
+    ...column(8, -1, 0),      // repisa de la chispa
     ...line('path', [0, 0, 0], [3, 0, 0]),     // camino de inicio
     ...line('base', [0, -4, 0], [0, -1, 0]),   // pilares del puente (se hunden en las nubes)
     ...line('base', [3, -4, 0], [3, -1, 0]),

@@ -82,10 +82,18 @@ export type DecorDef =
   | { type: 'spire'; at: Vec3 }                           // aguja: tejado alto y puntiagudo con banderín
   | { type: 'lighthouse'; at: Vec3; scale?: number };     // faro apoyado en la casilla (scale: el Gran Faro)
 
+export interface PortalDef { a: Vec3; b: Vec3 }
+
 export interface LevelDef {
   title: string;
   /** El nivel del Faro Mayor: al completarlo se ve la cinemática final */
   finale?: boolean;
+  /** Chispa de luz escondida: la casilla (caminable) sobre la que flota. Es opcional recogerla */
+  spark?: Vec3;
+  /** Arcos gemelos: entrar en la casilla a lleva a la b y al revés (si ambas existen) */
+  portals?: PortalDef[];
+  /** Braseros: casillas que hay que pisar todas (en cualquier orden) antes de que se abra el faro */
+  beacons?: Vec3[];
   start: Vec3;
   goal: Vec3;
   blocks: BlockDef[];
@@ -103,7 +111,7 @@ export interface LevelDef {
 }
 
 /** Momentos del juego que suenan */
-export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite' | 'view' | 'press' | 'illusion' | 'light' | 'dark';
+export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite' | 'view' | 'press' | 'illusion' | 'light' | 'dark' | 'spark';
 
 /** Lo que se guarda para restaurar una partida */
 export interface SaveState {
@@ -113,4 +121,6 @@ export interface SaveState {
   view: number;
   hero: Vec3;
   won: boolean;
+  /** Braseros encendidos (un bit por brasero) */
+  beacons?: number;
 }

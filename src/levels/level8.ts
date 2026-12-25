@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 /**
  * El final: un puente deslizante, una rueda que solo mueve un botón y dos
@@ -9,9 +9,11 @@ export const level8: LevelDef = {
   title: 'El faro de la muralla',
   start: [0, 0, 0],
   goal: [11, 8, 6],
+  spark: [1, 0, 2],
   rotateView: true,
   sky: { top: 0x0f1d3a, mid: 0x23406b, low: 0x4f6f99, sun: [0.24, 0.8], tint: 0x8090c4 },
   blocks: [
+    ...column(1, 2, 0),      // repisa de la chispa
     ...line('path', [0, 0, 0], [1, 0, 0]),      // inicio
     ...line('base', [0, -4, 0], [0, -1, 0]),
     ...line('base', [1, -4, 0], [1, -1, 0]),

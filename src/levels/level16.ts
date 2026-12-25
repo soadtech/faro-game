@@ -17,6 +17,7 @@ export const level16: LevelDef = {
   title: 'El palacio de las cúpulas',
   start: [0, 0, 0],
   goal: [14, 3, -3],
+  spark: [11, 1, 0],
   rotateView: true,
   sky: { top: 0xf6dccf, mid: 0xf3b9a4, low: 0xe98f86, sun: [0.26, 0.5] },
   blocks: [

@@ -21,5 +21,10 @@ LEVELS.forEach((def, i) => {
   console.log(`  ${sol ? `resuelto con ${sol.actions.length - 1} acciones` : 'SIN SOLUCIÓN'}` +
     `${trivial ? ' · ERROR: se gana sin hacer nada' : ''}${sol ? ` · ${sol.explored} estados explorados` : ''}`);
   for (const a of sol?.actions ?? []) console.log(`    - ${describe(a)}`);
+  if (def.spark) {
+    const toSpark = solve(level, start, 200000, undefined, def.spark);
+    if (!toSpark) failed = true;
+    console.log(`  chispa en (${def.spark.join(', ')}): ${toSpark ? `${toSpark.actions.length - 1} acciones` : 'INALCANZABLE'}`);
+  }
 });
 (globalThis as unknown as { process: { exitCode: number } }).process.exitCode = failed ? 1 : 0;

@@ -1,5 +1,5 @@
 import type { LevelDef } from '../types';
-import { line } from './helpers';
+import { column, line } from './helpers';
 
 /**
  * Botones: uno tiende un puente que no se puede mover a mano; otro, en mitad
@@ -9,8 +9,10 @@ export const level5: LevelDef = {
   title: 'El puente del botón',
   start: [0, 0, 0],
   goal: [14, 3, 2],
+  spark: [8, 1, 3],
   sky: { top: 0x5a4a7a, mid: 0xc48fa0, low: 0xf6c99a, sun: [0.3, 0.62] },
   blocks: [
+    ...column(8, 3, 1),      // repisa de la chispa
     ...line('path', [0, 0, 0], [2, 0, 0]),      // inicio
     ...line('base', [0, -4, 0], [0, -1, 0]),
     ...line('base', [2, -4, 0], [2, -1, 0]),

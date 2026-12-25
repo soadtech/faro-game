@@ -10,7 +10,8 @@ import { Game } from './core/Game';
 import { Tutorial } from './ui/Tutorial';
 import { Story } from './ui/Story';
 import { CHAPTERS, chapterOf } from './levels/chapters';
-import { LEVELS } from './levels';
+import { LEGACY_ORDER, LEVELS } from './levels';
+import { Progress } from './core/progress';
 import type { Editor } from './editor/Editor';
 import type { LevelDef, SaveState, SoundEvent } from './types';
 import { DEFAULT_SKY } from './world/materials';
@@ -21,35 +22,12 @@ const tipEl = $('tip');
 const revealBtn = $<HTMLButtonElement>('reveal');
 
 // ---------- Progreso ----------
-const DONE_KEY = 'faro.done';
-const done = new Set<number>();
-try { for (const i of JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) done.add(Number(i)); } catch { /* sin almacenamiento */ }
-const isUnlocked = (i: number) => i === 0 || done.has(i - 1);
-const LAST_KEY = 'faro.last';
-/**
- * Nivel con el que sigue "Jugar": el último que se jugó; si ya estaba
- * completado, el siguiente. Sin historial, el primero sin completar.
- */
-function nextLevel() {
-  let last = NaN;
-  try { last = Number(localStorage.getItem(LAST_KEY) ?? NaN); } catch { /* sin almacenamiento */ }
-  if (Number.isInteger(last) && last >= 0 && last < LEVELS.length) {
-    if (!done.has(last)) return last;
-    if (last + 1 < LEVELS.length) return last + 1;
-    const pending = LEVELS.findIndex((_, k) => !done.has(k));
-    return pending === -1 ? last : pending;
-  }
-  const i = LEVELS.findIndex((_, k) => !done.has(k));
-  return i === -1 ? LEVELS.length - 1 : i;
-}
-function rememberLevel(i: number) {
-  try { localStorage.setItem(LAST_KEY, String(i)); } catch { /* sin almacenamiento */ }
-}
-function markDone(i: number) {
-  done.add(i);
-  try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch { /* sin almacenamiento */ }
-}
-const playLabel = () => (done.size > 0 && done.size < LEVELS.length ? 'Continuar' : 'Jugar');
+const progress = new Progress(LEVELS, LEGACY_ORDER);
+const isUnlocked = (i: number) => progress.isUnlocked(i);
+const nextLevel = () => progress.next();
+const rememberLevel = (i: number) => progress.remember(i);
+const markDone = (i: number) => progress.markDone(i);
+const playLabel = () => (progress.doneCount > 0 && progress.doneCount < LEVELS.length ? 'Continuar' : 'Jugar');
 
 // ---------- Avisos ----------
 let tipTimer = 0;
@@ -85,6 +63,12 @@ let editor: Editor | null = null;
 let testing = false;
 
 const game = new Game(stage, {
+  isSparkTaken: i => progress.hasSpark(i),
+  onSpark: () => {
+    if (testing || game.currentLevel < 0) return;
+    progress.takeSpark(game.currentLevel);
+    tip(`Chispa de luz recogida · ${progress.sparkCount} de ${progress.sparkTotal}`);
+  },
   onWin: () => {
     if (testing) {
       tip('¡Nivel superado! Volviendo al editor…');
@@ -99,6 +83,11 @@ const game = new Game(stage, {
     $('win-text').textContent = finale ? 'Has devuelto la luz a todas las islas. Más allá de la niebla te esperan las islas lejanas.'
       : last ? 'Has encendido hasta el último faro. Gracias por jugar.' : 'El camino solo existía visto desde este ángulo.';
     $('w-next').hidden = last;
+    const lv = LEVELS[game.currentLevel];
+    $('win-spark').hidden = !lv.spark;
+    $('win-spark').textContent = progress.hasSpark(game.currentLevel)
+      ? `✦ Chispa recogida · ${progress.sparkCount} de ${progress.sparkTotal}`
+      : '✧ Aquí se esconde una chispa de luz';
     // Espera a que el faro se encienda antes de mostrar el cartel
     // Tras encender el faro (la farolera le pasa la luz) y volver la cámara
     winTimer = window.setTimeout(() => {
@@ -185,7 +174,7 @@ function openPanel(p: 'levels' | 'options' | 'help') {
 /** Pone al día el menú principal: "Jugar" o "Continuar", y "Ver el final" si está todo completado */
 function refreshMenu() {
   $('m-play').textContent = playLabel();
-  $('m-ending').hidden = !done.has(LEVELS.findIndex(l => l.finale));
+  $('m-ending').hidden = !progress.isDone(LEVELS.findIndex(l => l.finale));
 }
 
 function toTitle() {
@@ -354,14 +343,15 @@ function renderLevels() {
     b.append(
       span('n', String(i + 1)),
       span('t', open ? l.title : '???'),
-      span('s', done.has(i) ? 'Completado' : open ? 'Disponible' : 'Supera el anterior para abrirlo'),
+      span('s', progress.isDone(i) ? 'Completado' : open ? 'Disponible' : 'Supera el anterior para abrirlo'),
     );
-    if (done.has(i)) {
+    if (l.spark && open) b.append(span(`spark${progress.hasSpark(i) ? ' got' : ''}`, progress.hasSpark(i) ? '✦' : '✧'));
+    if (progress.isDone(i)) {
       const d = span('done', '');
       d.innerHTML = CHECK;
       b.append(d);
     }
-    b.setAttribute('aria-label', `Nivel ${i + 1}: ${open ? l.title : 'bloqueado'}${done.has(i) ? ', completado' : ''}`);
+    b.setAttribute('aria-label', `Nivel ${i + 1}: ${open ? l.title : 'bloqueado'}${progress.isDone(i) ? ', completado' : ''}`);
     b.addEventListener('click', () => { audio.play('ui'); if (i === 0) void playStory(() => play(0)); else play(i); });
     return [...head, b];
   }));
@@ -527,6 +517,16 @@ function boot(state: Partial<SaveState> = {}) {
   // Depuración: #level=11 abre directamente el nivel 11
   const levelAt = import.meta.env.DEV && /^#level=(\d+)$/.exec(location.hash);
   if (levelAt) play(Number(levelAt[1]) - 1);
+  // Depuración: #try=level19 abre src/levels/level19.ts aunque no esté en la lista
+  const tryAt = import.meta.env.DEV && /^#try=(\w+)$/.exec(location.hash);
+  if (tryAt) {
+    const files = import.meta.glob<Record<string, LevelDef>>('./levels/level*.ts');
+    void files[`./levels/${tryAt[1]}.ts`]?.().then(m => {
+      const def = Object.values(m)[0];
+      show('game');
+      game.loadDef(def);
+    });
+  }
   const storyAt = import.meta.env.DEV && /^#story=(\d+(\.\d+)?)$/.exec(location.hash);
   if (storyAt) void playStory(() => show('title'), Number(storyAt[1]));
   // Depuración: #ending=20 abre la cinemática final en el segundo 20

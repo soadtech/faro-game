@@ -6,6 +6,7 @@ export const level3: LevelDef = {
   title: 'Ascensor nocturno',
   start: [0, 0, 0],
   goal: [9, 5, 2],
+  spark: [2, 2, -2],
   sky: { top: 0x0f1d3a, mid: 0x23406b, low: 0x4f6f99, sun: [0.24, 0.8], tint: 0x8090c4 },
   blocks: [
     ...line('path', [0, 0, 0], [1, 0, 0]),       // inicio

@@ -6,6 +6,7 @@ export const level2: LevelDef = {
   title: 'Las dos ruedas',
   start: [0, 0, 0],
   goal: [10, 4, 10],
+  spark: [6, 2, 5],
   sky: { top: 0xe3eef5, mid: 0xbcd6e6, low: 0xf2c4ae, sun: [0.2, 0.72], tint: 0xf4f6ff },
   blocks: [
     ...line('path', [0, 0, 0], [2, 0, 0]),       // inicio

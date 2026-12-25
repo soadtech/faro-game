@@ -69,6 +69,7 @@ export function levelToCode(def: LevelDef, name: string): string {
   };
   L.push(`  title: ${str(def.title)},`, `  start: ${vec(def.start)},`, `  goal: ${vec(def.goal)},`);
   if (def.finale) L.push('  finale: true,');
+  if (def.spark) L.push(`  spark: ${vec(def.spark)},`);
   if (def.rotateView) L.push('  rotateView: true,');
   if (def.view) L.push(`  view: ${def.view},`);
   if (def.sky) L.push(`  sky: ${skyCode(def.sky)},`);
@@ -80,6 +81,8 @@ export function levelToCode(def: LevelDef, name: string): string {
   list('lamps', (def.lamps ?? []).map(l => `{ at: ${vec(l.at)}, dir: ${l.dir}${l.locked ? ', locked: true' : ''} },`));
   list('mirrors', (def.mirrors ?? []).map(m => `{ at: ${vec(m.at)}, state: ${m.state}${m.locked ? ', locked: true' : ''} },`));
   list('buttons', (def.buttons ?? []).map(b => `{ at: ${vec(b.at)}, mech: ${b.mech}, state: ${b.state} },`));
+  list('portals', (def.portals ?? []).map(p => `{ a: ${vec(p.a)}, b: ${vec(p.b)} },`));
+  list('beacons', (def.beacons ?? []).map(b => `${vec(b)},`));
   list('decor', (def.decor ?? []).map(decorLine));
   const usesLine = L.some(l => l.includes('...line('));
   return [
