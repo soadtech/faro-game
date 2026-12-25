@@ -25,9 +25,25 @@ const DONE_KEY = 'faro.done';
 const done = new Set<number>();
 try { for (const i of JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]')) done.add(Number(i)); } catch { /* sin almacenamiento */ }
 const isUnlocked = (i: number) => i === 0 || done.has(i - 1);
+const LAST_KEY = 'faro.last';
+/**
+ * Nivel con el que sigue "Jugar": el último que se jugó; si ya estaba
+ * completado, el siguiente. Sin historial, el primero sin completar.
+ */
 function nextLevel() {
+  let last = NaN;
+  try { last = Number(localStorage.getItem(LAST_KEY) ?? NaN); } catch { /* sin almacenamiento */ }
+  if (Number.isInteger(last) && last >= 0 && last < LEVELS.length) {
+    if (!done.has(last)) return last;
+    if (last + 1 < LEVELS.length) return last + 1;
+    const pending = LEVELS.findIndex((_, k) => !done.has(k));
+    return pending === -1 ? last : pending;
+  }
   const i = LEVELS.findIndex((_, k) => !done.has(k));
-  return i === -1 ? 0 : i;
+  return i === -1 ? LEVELS.length - 1 : i;
+}
+function rememberLevel(i: number) {
+  try { localStorage.setItem(LAST_KEY, String(i)); } catch { /* sin almacenamiento */ }
 }
 function markDone(i: number) {
   done.add(i);
@@ -187,6 +203,7 @@ function toTitle() {
 // ---------- Partida ----------
 function play(index: number) {
   clearTimeout(winTimer);
+  if (!testing) rememberLevel(index);
   revealBtn.setAttribute('aria-pressed', 'false');
   tip('');
   // Desde el título, el nivel de fondo ya está cargado: se juega tal cual
