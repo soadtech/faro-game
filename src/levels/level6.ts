@@ -2,13 +2,14 @@ import type { LevelDef } from '../types';
 import { line } from './helpers';
 
 /**
- * Un botón tiende el puente; al otro lado, la rueda apunta justo al revés de
- * la torre del vigía y hay que darle media vuelta.
+ * Un botón tiende el puente; al otro lado, la rueda apunta lejos de la torre
+ * del vigía. No puede girar hacia la escalera (chocaría), así que hay que
+ * darle la vuelta por el otro lado.
  */
 export const level6: LevelDef = {
   title: 'La rueda del vigía',
   start: [0, 0, 0],
-  goal: [11, 3, -1],
+  goal: [9, 3, 7],
   sky: { top: 0x3c6e8f, mid: 0x9ec4c9, low: 0xf2dcc0, sun: [0.78, 0.7] },
   blocks: [
     ...line('path', [0, 0, 0], [2, 0, 0]),      // inicio
@@ -23,13 +24,13 @@ export const level6: LevelDef = {
     { kind: 'path', at: [6, 1, 0] },
     ...line('base', [6, -4, 0], [6, 0, 0]),
     ...line('base', [7, -4, 0], [7, 0, 0]),     // eje de la rueda
-    ...line('path', [9, 3, -1], [11, 3, -1]),   // torre del vigía
-    ...line('base', [9, -4, -1], [9, 2, -1]),
-    ...line('base', [11, -4, -1], [11, 2, -1]),
-    ...line('base', [12, -4, -1], [12, 3, -1]), // base del faro
+    ...line('path', [9, 3, 5], [9, 3, 7]),      // torre del vigía
+    ...line('base', [9, -4, 5], [9, 2, 5]),
+    ...line('base', [9, -4, 7], [9, 2, 7]),
+    ...line('base', [9, -4, 8], [9, 3, 8]),     // base del faro
   ],
   rotors: [
-    { pivot: [7, 1, 0], tiles: [[0, 0], [1, 0], [2, 0]], orient: 3 },
+    { pivot: [7, 1, 0], tiles: [[0, 0], [1, 0], [2, 0]], orient: 1 },
   ],
   sliders: [
     { tiles: [[3, 0, -2]], axis: 'z', min: 0, max: 2, pos: 0, locked: true }, // puente del botón
@@ -46,12 +47,12 @@ export const level6: LevelDef = {
     { type: 'window', at: [4, -2, 0], face: 'x', lit: true },
     { type: 'band', at: [6, 0, 0] },
     { type: 'band', at: [7, -1, 0] },
-    { type: 'band', at: [9, 2, -1] },
-    { type: 'band', at: [11, 2, -1] },
-    { type: 'arch', at: [10, 2, -1], span: 'x' },
-    { type: 'window', at: [11, 1, -1], face: 'x', lit: true },
-    { type: 'window', at: [9, 0, -1], face: 'z' },
-    { type: 'band', at: [12, 3, -1] },
-    { type: 'lighthouse', at: [12, 4, -1] },
+    { type: 'band', at: [9, 2, 5] },
+    { type: 'band', at: [9, 2, 7] },
+    { type: 'arch', at: [9, 2, 6], span: 'z' },
+    { type: 'window', at: [9, 1, 7], face: 'x', lit: true },
+    { type: 'window', at: [9, 0, 5], face: 'x' },
+    { type: 'band', at: [9, 3, 8] },
+    { type: 'lighthouse', at: [9, 4, 8] },
   ],
 };

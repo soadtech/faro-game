@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Block } from './Block';
-import { type Cell, DIRS, depthOf, key, opposite, screenKey } from './grid';
+import { type Cell, DIRS, VIEWS, depthOf, key, opposite, screenKey } from './grid';
 
 export interface Link {
   to: PathNode;
@@ -55,11 +55,24 @@ export class PathGraph {
       }
     }
 
+    const [sx, sz] = VIEWS[view];
+    /** El borde d de una casilla mira hacia la cámara */
+    const facesCamera = (d: number) => DIRS[d][0] * sx + DIRS[d][1] * sz > 0;
+
     for (const n of this.nodes.values()) {
       for (const [d, exit] of n.ports) {
-        // Lo que está unido de verdad siempre conecta; si no, vale lo que se ve unido
-        const hit = real.get(`${exit.x},${exit.y},${exit.z}|${opposite(d)}`) ??
-          visible.get(`${screenKey(exit, view)}|${opposite(d)}`)?.n;
+        // Lo que está unido de verdad siempre conecta
+        let hit = real.get(`${exit.x},${exit.y},${exit.z}|${opposite(d)}`);
+        if (!hit) {
+          // Si no, vale lo que se ve unido, pero solo si la ilusión se lee bien: la casilla
+          // lejana tiene que salir por un borde que mire a la cámara. Si sale por detrás, la
+          // pared de la casilla cercana tapa la unión y en pantalla no parece conectada.
+          const v = visible.get(`${screenKey(exit, view)}|${opposite(d)}`)?.n;
+          if (v && v !== n) {
+            const farIsN = depthOf(n.center, view) < depthOf(v.center, view);
+            if (facesCamera(farIsN ? d : opposite(d))) hit = v;
+          }
+        }
         if (hit && hit !== n) n.links.push({ to: hit, exit, enter: hit.ports.get(opposite(d))! });
       }
     }

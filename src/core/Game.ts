@@ -56,6 +56,8 @@ export class Game {
   /** Vista a la que se está girando la cámara (se aplica al grafo al terminar) */
   private pendingView: number | null = null;
   private undoStack: Undo[] = [];
+  /** Estado de la pieza antes de moverla (para devolverla si no cabe) */
+  private moveFrom: number | null = null;
   /** Arrastre sobre el cielo para girar la vista */
   private viewDrag: { x: number; yaw: number } | null = null;
   private wheelAccum = 0;
@@ -467,6 +469,7 @@ export class Game {
     this.hero.pending = null;
     this.clearHint();
     this.sound('turnStart');
+    this.moveFrom = mech.state;
     // Si el personaje está encima, viaja con la pieza
     if (this.hero.node.block.mech === mech) mech.group.attach(this.hero.mesh);
   }
@@ -491,6 +494,15 @@ export class Game {
   private endMove(mech: Mechanism) {
     const old = this.hero.node;
     mech.settle();
+    // Si al encajar se mete dentro de un bloque, vuelve a donde estaba (con el personaje encima)
+    const from = this.moveFrom;
+    if (from !== null && mech.state !== from && this.level.collides(this.level.mechs.indexOf(mech), mech.state)) {
+      this.sound('blocked');
+      this.events.onTip('Ahí no cabe: chocaría con otro bloque.');
+      this.moveTo(mech, mech.valueForState(from), 0.3);
+      return;
+    }
+    this.moveFrom = null;
     this.sound('settle');
     this.level.rebuild();
     this.scene.attach(this.hero.mesh);

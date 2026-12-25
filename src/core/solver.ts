@@ -69,7 +69,7 @@ export function solve(level: Level, start: PuzzleState, limit = 200000, stats?: 
 
       // Pisar un botón activo: su pieza se mueve y el personaje se queda encima
       const button = node !== here ? level.activeButtonAt(node) : undefined;
-      if (button) {
+      if (button && !level.collides(button.mech, button.state)) {
         const states = s.states.slice();
         states[button.mech] = button.state;
         level.applyState(states, s.view);
@@ -83,6 +83,7 @@ export function solve(level: Level, start: PuzzleState, limit = 200000, stats?: 
         level.applyState(s.states, s.view);
         const block = level.graph.get(...at)!.block;
         for (const ns of m.neighborStates()) {
+          if (level.collides(i, ns)) continue; // no cabe: chocaría con un bloque
           const states = s.states.slice();
           states[i] = ns;
           level.applyState(states, s.view);

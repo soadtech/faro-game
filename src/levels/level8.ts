@@ -8,7 +8,7 @@ import { line } from './helpers';
 export const level8: LevelDef = {
   title: 'El último faro',
   start: [0, 0, 0],
-  goal: [9, 7, 4],
+  goal: [7, 7, 6],
   rotateView: true,
   sky: { top: 0x0f1d3a, mid: 0x23406b, low: 0x4f6f99, sun: [0.24, 0.8], tint: 0x8090c4 },
   blocks: [
@@ -33,10 +33,10 @@ export const level8: LevelDef = {
     { kind: 'stair', at: [11, 3, -1], up: 'z' },
     ...line('base', [11, -4, -1], [11, 2, -1]),
     { kind: 'path', at: [11, 3, 0] },           // mirador sobre el otro lado
-    ...line('path', [8, 7, 4], [9, 7, 4]),      // torre del faro (se une en la vista 1)
-    ...line('base', [8, -4, 4], [8, 6, 4]),
-    ...line('base', [9, -4, 4], [9, 6, 4]),
-    ...line('base', [10, -4, 4], [10, 7, 4]),   // base del faro
+    ...line('path', [7, 7, 5], [7, 7, 6]),      // torre del faro (se une en la vista 1)
+    ...line('base', [7, -4, 5], [7, 6, 5]),
+    ...line('base', [7, -4, 6], [7, 6, 6]),
+    ...line('base', [7, -4, 7], [7, 7, 7]),     // base del faro
   ],
   rotors: [
     { pivot: [6, 1, 0], tiles: [[0, 0], [1, 0], [2, 0]], orient: 3, locked: true },
@@ -61,12 +61,12 @@ export const level8: LevelDef = {
     { type: 'band', at: [11, 1, -2] },
     { type: 'arch', at: [11, 1, -3], span: 'z' },
     { type: 'window', at: [11, -1, -2], face: 'x', lit: true },
-    { type: 'band', at: [8, 6, 4] },
-    { type: 'band', at: [9, 6, 4] },
-    { type: 'window', at: [9, 4, 4], face: 'z', lit: true },
-    { type: 'window', at: [8, 2, 4], face: 'z' },
-    { type: 'window', at: [10, 5, 4], face: 'x', lit: true },
-    { type: 'band', at: [10, 7, 4] },
-    { type: 'lighthouse', at: [10, 8, 4] },
+    { type: 'band', at: [7, 6, 5] },
+    { type: 'band', at: [7, 6, 6] },
+    { type: 'window', at: [7, 4, 6], face: 'x', lit: true },
+    { type: 'window', at: [7, 2, 5], face: 'x' },
+    { type: 'window', at: [7, 5, 7], face: 'z', lit: true },
+    { type: 'band', at: [7, 7, 7] },
+    { type: 'lighthouse', at: [7, 8, 7] },
   ],
 };

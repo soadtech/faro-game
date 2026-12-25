@@ -120,6 +120,17 @@ export class Level {
     return this.graph.get(...this.def.goal);
   }
 
+  /** ¿La pieza mi, en el estado s, se metería dentro de un bloque fijo o de otra pieza? */
+  collides(mi: number, s: number): boolean {
+    const m = this.mechs[mi];
+    const prev = m.state;
+    m.setState(s);
+    const cells = m.blocks.map(b => key(b.x, b.y, b.z));
+    m.setState(prev);
+    const others = new Set(this.blocks.filter(b => b.mech !== m).map(b => key(b.x, b.y, b.z)));
+    return cells.some(c => others.has(c));
+  }
+
   /** Botón que se activaría al pisar esta casilla (su pieza aún no está en posición) */
   activeButtonAt(n: PathNode): ButtonDef | undefined {
     const k = key(n.x, n.y, n.z);

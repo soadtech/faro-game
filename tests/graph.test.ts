@@ -78,4 +78,20 @@ describe('PathGraph', () => {
     expect(linked(lv, [0, 0, 0], [1, 0, 0])).toBe(true);
     expect(linked(lv, [0, 0, 0], [2, 1, 1])).toBe(false);
   });
+
+  it('rechaza una ilusión en la que la casilla lejana sale por detrás', () => {
+    // (0,0,0) sale por −x (borde trasero en la vista 0) y (1,2,2), más cerca, taparía la unión
+    const lv = make([{ kind: 'path', at: [0, 0, 0] }, { kind: 'path', at: [1, 2, 2] }]);
+    expect(linked(lv, [0, 0, 0], [1, 2, 2])).toBe(false);
+    expect(linked(lv, [1, 2, 2], [0, 0, 0])).toBe(false);
+  });
+
+  it('una pieza no puede encajar dentro de un bloque', () => {
+    const lv = make([{ kind: 'path', at: [-1, 0, 0] }, { kind: 'base', at: [0, 0, 1] }], {
+      rotors: [{ pivot: [0, 0, 0], tiles: [[0, 0], [1, 0]], orient: 0 }],
+    });
+    expect(lv.collides(0, 1)).toBe(false); // hacia −z: libre
+    expect(lv.collides(0, 3)).toBe(true);  // hacia +z: choca con la base
+    expect(lv.collides(0, 2)).toBe(true);  // hacia −x: choca con el camino
+  });
 });
