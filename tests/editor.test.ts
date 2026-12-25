@@ -47,7 +47,7 @@ describe('editor de niveles', () => {
   });
 
   it('monta la interfaz con todas las herramientas', () => {
-    expect(document.querySelectorAll('[data-tool]').length).toBe(19);
+    expect(document.querySelectorAll('[data-tool]').length).toBe(20);
     expect((document.getElementById('ed-title') as HTMLInputElement).value).toBe('Nivel nuevo');
   });
 
