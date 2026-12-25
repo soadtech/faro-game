@@ -62,7 +62,9 @@ function windowPane([x, y, z]: Vec3, face: 'x' | 'z', lit: boolean): Decor {
 
 function band([x, y, z]: Vec3): Decor {
   const m = new THREE.Mesh(BAND_GEO, MAT.trim);
-  m.position.set(x + 0.5, y + 0.95, z + 0.5);
+  // Un pelo por debajo de la cara de arriba del bloque: si coinciden, las dos caras
+  // se pelean por pintarse delante y parpadean (sobre todo en el móvil)
+  m.position.set(x + 0.5, y + 0.94, z + 0.5);
   return { object: m, points: [] };
 }
 
