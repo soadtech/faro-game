@@ -11,6 +11,9 @@ import { level9 } from './level9';
 import { level10 } from './level10';
 import { level11 } from './level11';
 import { level12 } from './level12';
+import { level13 } from './level13';
+import { level14 } from './level14';
+import { level15 } from './level15';
 
 /** Orden de los niveles. Para añadir uno: crea levelN.ts, súmalo aquí y pasa `npm run check-levels`. */
-export const LEVELS: LevelDef[] = [level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11, level12];
+export const LEVELS: LevelDef[] = [level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11, level12, level13, level14, level15];

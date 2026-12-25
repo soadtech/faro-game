@@ -79,7 +79,7 @@ export type DecorDef =
   | { type: 'window'; at: Vec3; face: 'x' | 'z'; lit?: boolean } // en la cara +x o +z del bloque
   | { type: 'band'; at: Vec3 }                            // cornisa en lo alto del bloque
   | { type: 'dome'; at: Vec3 }                            // cúpula apoyada en la casilla
-  | { type: 'lighthouse'; at: Vec3 };                     // faro apoyado en la casilla
+  | { type: 'lighthouse'; at: Vec3; scale?: number };     // faro apoyado en la casilla (scale: el Gran Faro)
 
 export interface LevelDef {
   title: string;

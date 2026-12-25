@@ -46,7 +46,36 @@ describe('cinemática de la historia', () => {
     vi.useRealTimers();
   });
 
-  it('el botón Saltar la termina enseguida', async () => {
+  it('el final: el Gran Faro se enciende, las islas vuelven y aparece «Fin»', async () => {
+    vi.useFakeTimers();
+    const s = setup();
+    document.querySelector('.story-title')!.innerHTML = '<span>Faro</span><small></small>';
+    const done = s.story.play(0, 'ending');
+    const c = s.cinema!;
+    let t = 0, fogBefore = 0, fogAfter = 0, titleShown = false;
+    const subtitles = new Set<string>();
+    while (t < 60 && s.cinema) {
+      c.update(1 / 30, t);
+      t += 1 / 30;
+      if (Math.abs(t - 10) < 0.02) fogBefore = ENV.uFogHigh.value;
+      if (Math.abs(t - 30) < 0.02) fogAfter = ENV.uFogHigh.value;
+      titleShown ||= document.querySelector('.story-title')!.classList.contains('show');
+      subtitles.add(document.querySelector('.story-line')!.textContent!);
+      vi.advanceTimersByTime(1000 / 30);
+    }
+    await done;
+    expect(s.cinema).toBeNull();
+    expect(s.sounds.filter(x => x === 'win')).toHaveLength(1);      // el Gran Faro se enciende una vez
+    expect(s.sounds.filter(x => x === 'tap').length).toBeGreaterThanOrEqual(7); // la llama y los seis faros de las islas
+    expect(fogAfter).toBeLessThan(fogBefore - 5);                    // la niebla se retira
+    expect(subtitles.size).toBeGreaterThanOrEqual(7);
+    expect(titleShown).toBe(true);
+    expect(document.querySelector('.story-title span')!.textContent).toBe('Fin');
+    expect(ENV.uFogHigh.value).toBe(s.saved.fog);
+    vi.useRealTimers();
+  });
+
+    it('el botón Saltar la termina enseguida', async () => {
     vi.useFakeTimers();
     const s = setup();
     const done = s.story.play();

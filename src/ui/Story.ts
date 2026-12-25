@@ -25,6 +25,8 @@ import { PathGraph } from '../world/PathGraph';
  *              vuelve una isla. Su misión: llegar hasta el Faro Mayor. Título.
  */
 
+interface Script { lines: { from: number; to: number; text: string }[]; cuts: number[]; titleAt: number; title: string; sub: string }
+
 const LINES: { from: number; to: number; text: string }[] = [
   { from: 1.0, to: 5.0, text: 'Las islas del cielo vivían de la luz de sus faros.' },
   { from: 5.4, to: 9.6, text: 'Sus haces guiaban a los barcos de nube de una isla a otra.' },
@@ -44,6 +46,32 @@ const LINES: { from: number; to: number; text: string }[] = [
 const CUTS = [10, 19, 21, 33, 45, 52];
 const TITLE_AT = 65;
 const END = 72;
+const INTRO: Script = { lines: LINES, cuts: CUTS, titleAt: TITLE_AT, title: 'Faro', sub: 'Un puzle de caminos imposibles' };
+
+/**
+ * El final, tras encender el Faro Mayor (unos 49 s):
+ *  1  0–7 s    Noche y niebla; el Faro Mayor, apagado.
+ *  2  7–16 s   Ella llega a lo alto y le devuelve la llama: el Gran Faro se enciende.
+ *  3  16–28 s  La niebla baja, las islas vuelven una a una y los barcos regresan.
+ *  4  28–36 s  Alza el farol hacia la estrella de la vieja farolera, que brilla más.
+ *  5  36–49 s  Amanece sobre el archipiélago. Fin.
+ */
+const ENDING: Script = {
+  lines: [
+    { from: 1.0, to: 5.6, text: 'Faro a faro, la niebla fue retrocediendo.' },
+    { from: 7.6, to: 11.6, text: 'Hasta que, por fin, llegó a lo alto del Faro Mayor.' },
+    { from: 12.2, to: 16.0, text: 'Allí devolvió la llama que le habían confiado.' },
+    { from: 17.2, to: 21.6, text: 'La niebla se retiró, y las islas volvieron una a una.' },
+    { from: 22.2, to: 26.8, text: 'Los barcos de nube encontraron otra vez el camino.' },
+    { from: 29.0, to: 33.6, text: 'Y allá arriba, una estrella brilló un poco más que las demás.' },
+    { from: 36.6, to: 41.0, text: 'Desde aquella noche, el Faro Mayor nunca volvió a apagarse.' },
+  ],
+  cuts: [7, 16, 28, 36],
+  titleAt: 42,
+  title: 'Fin',
+  sub: 'Gracias por jugar',
+};
+const ENDING_END = 49;
 
 const DUSK: SkyDef = { top: 0xfde6cc, mid: 0xf9bb9c, low: 0xee907f, sun: [0.78, 0.62] };
 const EVENING: SkyDef = { top: 0x5a4a7a, mid: 0xc48fa0, low: 0xf6c99a, sun: [0.3, 0.5], tint: 0xe8dcef };
@@ -73,6 +101,7 @@ export class Story {
   /** Objetos que no se liberan al acabar (las figuras comparten el modelo del juego) */
   private keep = new Set<THREE.Object3D>();
   private shown = -1;
+  private script: Script = INTRO;
 
   constructor(game: Game, host: StoryHost, el: HTMLElement) {
     this.game = game;
@@ -86,16 +115,23 @@ export class Story {
 
   get playing() { return !!this.done; }
 
-  /** Reproduce la cinemática; se resuelve al acabar o al saltarla. "from": empezar en ese segundo (para depurar) */
-  play(from = 0): Promise<void> {
+  /**
+   * Reproduce una cinemática (la historia o el final); se resuelve al acabar o
+   * al saltarla. "from": empezar en ese segundo (para depurar).
+   */
+  play(from = 0, kind: 'intro' | 'ending' = 'intro'): Promise<void> {
     if (this.done) return Promise.resolve();
+    this.script = kind === 'ending' ? ENDING : INTRO;
+    const [name, sub] = [this.title.querySelector('span'), this.title.querySelector('small')];
+    if (name) name.textContent = this.script.title;
+    if (sub) sub.textContent = this.script.sub;
     this.ending = false;
     this.shown = -1;
     this.line.textContent = '';
     this.line.classList.remove('show');
     this.title.classList.remove('show');
     this.el.classList.remove('out');
-    const cinema = this.build();
+    const cinema = kind === 'ending' ? this.buildEnding() : this.build();
     // Avanza en silencio hasta "from"
     const sound = this.host.sound;
     this.host.sound = () => {};
@@ -129,7 +165,8 @@ export class Story {
   }
 
   // ------------------------------------------------------------------
-  private build() {
+  /** El archipiélago, el Faro Mayor, los barcos y las dos faroleras: lo comparten las dos cinemáticas */
+  private world() {
     const scene = (this.scene = new THREE.Scene());
     const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 400);
     const env = new Environment();
@@ -213,11 +250,18 @@ export class Story {
       for (const g of l.glass) g.material = on > 0.5 ? MAT.lantern : unlit;
       for (const s of l.glow) s.material.opacity = 0.95 * on;
     };
-    setLantern(appL, 0);
     // La chispa que pasa de un farol a otro, y la estrella en que se convierte la vieja farolera
     const spark = glowSprite(0xffd27a, 0.7, 0);
     const star = glowSprite(0xfff3d6, 0.9, 0);
     scene.add(spark, star);
+
+    return { scene, camera, env, fx, great, greatLight, firstLight, others, ships, graph, elder, apprentice, appL, eldL, setLantern, spark, star };
+  }
+
+  // ------------------------------------------------------------------
+  private build() {
+    const { scene, camera, env, fx, greatLight, firstLight, others, ships, graph, elder, apprentice, appL, eldL, setLantern, spark, star } = this.world();
+    setLantern(appL, 0);
 
     let clock = 0;
     let igniteAt = Infinity;
@@ -353,21 +397,118 @@ export class Story {
     return { scene, camera, update };
   }
 
+  /** El final: el Gran Faro se enciende y el archipiélago vuelve */
+  private buildEnding() {
+    const { scene, camera, env, fx, great, greatLight, firstLight, others, ships, graph, elder, apprentice, appL, setLantern, spark, star } = this.world();
+    elder.mesh.visible = false;
+    setLantern(appL, 1);
+    apprentice.place(graph.get(-1, 6, 1)!);
+    apprentice.face(0);
+    const lamp = new THREE.Vector3(great.object.position.x, great.object.position.y + 2.47 * great.object.scale.y, great.object.position.z);
+    const starAt = new THREE.Vector3(-4, 13.5, 3);
+    star.position.copy(starAt);
+    const orbFrom = new THREE.Vector3();
+
+    const shots: Shot[] = [
+      { from: 0, to: 7, a: { target: [0, 4, 0], angle: 0.6, dist: 34, height: 12 }, b: { target: [0, 6, 0], angle: 0.9, dist: 22, height: 7 } },
+      { from: 7, to: 16, a: { target: [0.4, 8.8, 0.3], angle: 2.7, dist: 12, height: 1.4 }, b: { target: [1.2, 9.3, 0], angle: 3.0, dist: 10.5, height: 0.6 } },
+      { from: 16, to: 28, a: { target: [0, 6, 0], angle: 0.9, dist: 20, height: 6 }, b: { target: [0, 4, 0], angle: 2.4, dist: 34, height: 13 } },
+      { from: 28, to: 36, a: { target: [1.2, 8.4, 0.6], angle: 0.55, dist: 8, height: 0.4 }, b: { target: [-1.4, 10.8, 1.8], angle: 0.5, dist: 15, height: -2.6 } },
+      { from: 36, to: ENDING_END + 2, a: { target: [0, 4, 0], angle: 2.4, dist: 34, height: 13 }, b: { target: [0, 5, 0], angle: 2.9, dist: 40, height: 15 } },
+    ];
+    const target = new THREE.Vector3();
+    const IGNITE = 15;
+    let clock = 0;
+    const once = new Set<string>();
+    const at = (time: number, id: string, fn: () => void) => { if (clock >= time && !once.has(id)) { once.add(id); fn(); } };
+
+    const update = (dt: number, t: number) => {
+      if (this.ending) dt *= 0.5;
+      clock += dt;
+      const c = clock;
+
+      mixSky(NIGHT, DAWN, smooth((c - IGNITE) / 9));
+      ENV.uFogHigh.value = 5.4 - smooth((c - IGNITE - 0.5) / 9) * 8.8;
+      ENV.uFogLow.value = ENV.uFogHigh.value - 3.8;
+
+      // Sube a lo alto del Faro Mayor y le pasa la llama
+      at(7.5, 'walk', () => apprentice.walkTo(graph, graph.get(1, 6, 0)!));
+      at(12, 'offer', () => { apprentice.offer(lamp); this.host.sound('turnStart'); });
+      if (c >= 13 && c < IGNITE) {
+        if (!once.has('orb')) { once.add('orb'); apprentice.lanternPosition(orbFrom); this.host.sound('tap'); }
+        const k = smooth((c - 13) / (IGNITE - 13));
+        spark.position.lerpVectors(orbFrom, lamp, k).y += Math.sin(k * Math.PI) * 1.2;
+        spark.material.opacity = 1;
+        spark.scale.setScalar(1 + k * 0.8);
+        if (Math.floor(c * 20) !== Math.floor((c - dt) * 20)) fx.sparkle(spark.position.clone(), 3, 0xffe2a0, 0.1);
+      } else spark.material.opacity = 0;
+      at(IGNITE, 'ignite', () => {
+        fx.sparkle(lamp, 40, 0xffd27a, 0.9);
+        fx.ring(lamp, 0xffe2a8, 2.4);
+        this.host.sound('win');
+      });
+      at(IGNITE + 0.6, 'joy', () => apprentice.celebrate());
+      greatLight(dt, t, c >= IGNITE);
+      firstLight(dt, t, true);
+
+      // Las islas vuelven de la niebla, una a una, y sus faros se encienden
+      others.forEach((isl, i) => {
+        const riseAt = 17 + i * 1.3;
+        isl.group.position.y = -12 + smooth((c - riseAt) / 4) * 12;
+        isl.light(dt, t, c >= riseAt + 3);
+        at(riseAt + 3, `on${i}`, () => this.host.sound('tap'));
+      });
+      // …y los barcos regresan
+      ships.forEach((s, i) => {
+        const backAt = 20 + i * 2, lost = 1 - smooth((c - backAt) / 5);
+        const a = t * s.speed + s.phase;
+        s.g.position.set(Math.cos(a) * s.radius, s.height + Math.sin(t * 1.3 + s.phase) * 0.15 - lost * 7, Math.sin(a) * s.radius);
+        s.g.rotation.y = -a + (s.speed > 0 ? -Math.PI / 2 : Math.PI / 2);
+        s.g.rotation.z = Math.sin(t * 1.1 + s.phase) * 0.06 + lost * 0.4;
+        s.glow.material.opacity = smooth((c - backAt - 1.5) / 2) * 0.9;
+      });
+
+      // La estrella de la vieja farolera: tenue, hasta que ella alza el farol hacia el cielo
+      at(29, 'to-star', () => apprentice.offer(starAt));
+      at(30.6, 'star', () => { fx.sparkle(starAt, 30, 0xfff3d6, 0.8); this.host.sound('illusion'); });
+      at(33.5, 'joy2', () => apprentice.celebrate());
+      const bright = smooth((c - 30.6) / 1.5);
+      star.material.opacity = (0.35 + bright * 0.65) * (0.85 + Math.sin(t * 3) * 0.15);
+      star.scale.setScalar(1.2 + bright * 1.8 + Math.sin(t * 2) * 0.08);
+
+      apprentice.update(dt, t, true);
+      fx.update(dt);
+
+      const sh = shots.find(x => c < x.to) ?? shots[shots.length - 1];
+      aim(camera, target, sh, c);
+      ENV.uFocus.value.copy(target);
+      camera.getWorldDirection(ENV.uView.value).negate();
+      ENV.uTime.value = t;
+      env.update(t);
+
+      this.overlay(c);
+      if (c >= ENDING_END) this.skip();
+    };
+
+    return { scene, camera, update };
+  }
+
   /** Subtítulos, fundidos entre planos y título final */
   private overlay(c: number) {
-    const i = LINES.findIndex(l => c >= l.from && c < l.to);
+    const { lines, cuts, titleAt } = this.script;
+    const i = lines.findIndex(l => c >= l.from && c < l.to);
     if (i !== this.shown) {
       this.shown = i;
       this.line.classList.remove('show');
       if (i >= 0) {
-        this.line.textContent = LINES[i].text;
+        this.line.textContent = lines[i].text;
         void this.line.offsetWidth;
         this.line.classList.add('show');
       }
     }
-    const dip = Math.max(c < 1.2 ? 1 - c / 1.2 : 0, ...CUTS.map(t => 1 - Math.abs(c - t) / 0.45));
+    const dip = Math.max(c < 1.2 ? 1 - c / 1.2 : 0, ...cuts.map(t => 1 - Math.abs(c - t) / 0.45));
     this.fade.style.opacity = String(Math.max(0, dip));
-    this.title.classList.toggle('show', c >= TITLE_AT);
+    this.title.classList.toggle('show', c >= titleAt);
   }
 
   // ------------------------------------------------------------------
@@ -504,6 +645,27 @@ function storyLight(d: Decor) {
 }
 
 const smooth = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
+
+const ca = new THREE.Color(), cb = new THREE.Color();
+/** Mezcla dos cielos (k de 0 a 1) en los uniformes compartidos */
+function mixSky(a: SkyDef, b: SkyDef, k: number) {
+  const mix = (u: THREE.Color, p: number, q: number) => u.copy(ca.set(p)).lerp(cb.set(q), k);
+  mix(ENV.uSkyTop.value, a.top, b.top);
+  mix(ENV.uSkyMid.value, a.mid, b.mid);
+  mix(ENV.uSkyLow.value, a.low, b.low);
+  mix(ENV.uTint.value, a.tint ?? 0xffffff, b.tint ?? 0xffffff);
+  ENV.uSun.value.set(a.sun[0] + (b.sun[0] - a.sun[0]) * k, a.sun[1] + (b.sun[1] - a.sun[1]) * k);
+}
+
+/** Coloca la cámara en el plano "s" en el segundo c (de a hasta b, suavizado) */
+function aim(camera: THREE.PerspectiveCamera, target: THREE.Vector3, s: Shot, c: number) {
+  const k = smooth((c - s.from) / (s.to - s.from));
+  const lerp = (p: number, q: number) => p + (q - p) * k;
+  target.set(lerp(s.a.target[0], s.b.target[0]), lerp(s.a.target[1], s.b.target[1]), lerp(s.a.target[2], s.b.target[2]));
+  const angle = lerp(s.a.angle, s.b.angle), dist = lerp(s.a.dist, s.b.dist), height = lerp(s.a.height, s.b.height);
+  camera.position.set(target.x + Math.cos(angle) * dist, target.y + height, target.z + Math.sin(angle) * dist);
+  camera.lookAt(target);
+}
 
 /** Aleatorio con semilla: las islas salen siempre iguales */
 function seeded(seed: number) {

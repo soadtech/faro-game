@@ -52,6 +52,7 @@ const decorLine = (d: DecorDef) => {
   switch (d.type) {
     case 'arch': return `{ type: 'arch', at: ${vec(d.at)}, span: '${d.span}' },`;
     case 'window': return `{ type: 'window', at: ${vec(d.at)}, face: '${d.face}'${d.lit ? ', lit: true' : ''} },`;
+    case 'lighthouse': return `{ type: 'lighthouse', at: ${vec(d.at)}${d.scale && d.scale !== 1 ? `, scale: ${d.scale}` : ''} },`;
     default: return `{ type: '${d.type}', at: ${vec(d.at)} },`;
   }
 };

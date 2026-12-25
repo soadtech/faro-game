@@ -5,6 +5,8 @@ const ISO = new THREE.Vector3(1, 1, 1).normalize();
 const SIDE = new THREE.Vector3(1.5, 0.6, -0.8).normalize(); // vista que "revela el truco"
 const DISTANCE = 40;
 const PADDING = 1.12;
+/** Fracción de alto que se reserva arriba para el título */
+const TITLE_ROOM = 0.1;
 
 /**
  * Cámara ORTOGRÁFICA isométrica: sin perspectiva, lo lejano y lo cercano se
@@ -94,6 +96,8 @@ export class IsoCamera {
       y0 = Math.min(y0, this.tmp.y); y1 = Math.max(y1, this.tmp.y);
     }
     if (!Number.isFinite(x0)) return;
+    // Hueco arriba para el título del nivel, que se dibuja encima del cielo
+    y1 += (y1 - y0) * TITLE_ROOM;
     let w = (x1 - x0) * PADDING, h = (y1 - y0) * PADDING;
     if (w / h > this.aspect) h = w / this.aspect; else w = h * this.aspect;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;

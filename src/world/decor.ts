@@ -42,7 +42,7 @@ export function buildDecor(def: DecorDef): Decor {
     case 'window': return windowPane(def.at, def.face, !!def.lit);
     case 'band': return band(def.at);
     case 'dome': return dome(def.at);
-    case 'lighthouse': return lighthouse(def.at);
+    case 'lighthouse': return lighthouse(def.at, def.scale ?? 1);
   }
 }
 
@@ -82,9 +82,10 @@ function dome([x, y, z]: Vec3): Decor {
 }
 
 /** El faro: se enciende y barre el cielo con su luz al completar el nivel */
-function lighthouse([x, y, z]: Vec3): Decor {
+function lighthouse([x, y, z]: Vec3, scale = 1): Decor {
   const g = new THREE.Group();
   g.position.set(x + 0.5, y, z + 0.5);
+  g.scale.setScalar(scale);
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, py: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.y = py;
@@ -147,7 +148,7 @@ function lighthouse([x, y, z]: Vec3): Decor {
   let light = 0;
   return {
     object: g,
-    points: [-0.6, 0.6].map(d => new THREE.Vector3(x + 0.5 + d, y + 3.2, z + 0.5 - d)),
+    points: [-0.6, 0.6].map(d => new THREE.Vector3(x + 0.5 + d * scale, y + 3.2 * scale, z + 0.5 - d * scale)),
     update(dt, t, { lit, animate }) {
       light += ((lit ? 1 : 0) - light) * Math.min(1, dt * 2);
       beamMat.uniforms.uAlpha.value = 0.5 * light;

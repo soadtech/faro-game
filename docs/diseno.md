@@ -51,6 +51,24 @@ al encender cada faro (la niebla se retira).
 Niveles del capítulo III: 9 «El puente de cristal» (girar un foco), 10 «El espejo
 de dos puentes» (repartir la luz), 11 «La rueda que corta la luz» (rueda + espejo)
 y 12 «El ascensor y el espejo» (ascensor + botón que gira el espejo).
+
+## Capítulo IV y final
+
+De noche, todo combinado:
+
+- 13 «Un haz, dos puentes»: un solo haz enciende dos puentes si el espejo lo
+  dobla; al final, la torre del faro se une al cristal por una ilusión.
+- 14 «El cristal desde el otro lado»: el puente de cristal solo toca la cornisa
+  alta girando la vista; una rueda completa el camino.
+- 15 «El Faro Mayor»: ascensor, botón y espejo, bajar el ascensor para que pase
+  la luz, escalera y, girando la vista, la cima. El Gran Faro es el faro normal
+  a escala 1,6 (`{ type: 'lighthouse', scale: 1.6 }`).
+
+Al encender el Gran Faro empieza la cinemática final (unos 49 s): ella le
+devuelve la llama, la niebla se retira, las islas y los barcos vuelven, alza el
+farol hacia la estrella de la vieja farolera (que brilla más) y amanece. «Fin ·
+Gracias por jugar». Se puede volver a ver desde el menú («Ver el final») cuando
+todos los niveles están completados.
 - El haz avanza por el aire y por el cristal; se detiene al chocar con cualquier
   otro bloque.
 - La luz es física, no hace trucos de perspectiva. Las ilusiones siguen siendo

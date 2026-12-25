@@ -213,7 +213,7 @@ export class Level {
   /** La lámpara del faro del nivel (o, si no tiene, un poco por encima de la meta) */
   lampPosition(): THREE.Vector3 {
     const lh = this.def.decor?.find(d => d.type === 'lighthouse');
-    if (lh) return new THREE.Vector3(lh.at[0] + 0.5, lh.at[1] + 2.47, lh.at[2] + 0.5);
+    if (lh) return new THREE.Vector3(lh.at[0] + 0.5, lh.at[1] + 2.47 * (lh.scale ?? 1), lh.at[2] + 0.5);
     return this.goalTop.clone().setY(this.goalTop.y + 1.5);
   }
 
@@ -226,6 +226,8 @@ export class Level {
         // Lo que queda bajo la niebla no se ve: no hace falta encuadrarlo
         pts.push(new THREE.Vector3(b.x + c, Math.max(b.y + d, -1.5), b.z + e));
       }
+      // La farolera, de pie en las casillas por las que se anda
+      if (b.walk) pts.push(new THREE.Vector3(b.x + 0.5, b.y + 2.6, b.z + 0.5));
     }
     for (const m of this.mechs) pts.push(...m.reachPoints());
     for (const d of this.decor) pts.push(...d.points);

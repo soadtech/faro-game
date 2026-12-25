@@ -94,12 +94,17 @@ const game = new Game(stage, {
     markDone(game.currentLevel);
     const last = game.currentLevel === game.levelCount - 1;
     $('win-kicker').textContent = last ? 'Todos los niveles completados' : `Nivel ${game.currentLevel + 1} completado`;
-    $('win-title').textContent = last ? 'Has encendido todos los faros' : 'Has llegado al faro';
-    $('win-text').textContent = last ? 'Gracias por jugar este prototipo.' : 'El camino solo existía visto desde este ángulo.';
+    $('win-title').textContent = last ? 'El Faro Mayor vuelve a brillar' : 'Has llegado al faro';
+    $('win-text').textContent = last ? 'Has devuelto la luz a todas las islas. Gracias por jugar.' : 'El camino solo existía visto desde este ángulo.';
     $('w-next').hidden = last;
     // Espera a que el faro se encienda antes de mostrar el cartel
     // Tras encender el faro (la farolera le pasa la luz) y volver la cámara
-    winTimer = window.setTimeout(() => { if (screen === 'game') show('win'); }, reduceMotion ? 1600 : 3800);
+    winTimer = window.setTimeout(() => {
+      if (screen !== 'game') return;
+      // Tras el Faro Mayor, la cinemática final y después el cartel
+      if (last) void playStory(() => show('win'), 0, 'ending');
+      else show('win');
+    }, reduceMotion ? 1600 : 3800);
   },
   onTip: tip,
   onChange: () => {
@@ -115,11 +120,11 @@ const story = new Story(game, { sound: e => audio.play(e) }, $('story'));
 const storySeen = () => { try { return localStorage.getItem(STORY_KEY) === '1'; } catch { return true; } };
 
 /** Pone la cinemática; al acabar (o saltarla) sigue con "then" */
-async function playStory(then: () => void, from = 0) {
+async function playStory(then: () => void, from = 0, kind: 'intro' | 'ending' = 'intro') {
   show('story');
   game.setPaused(true);
-  await story.play(from);
-  try { localStorage.setItem(STORY_KEY, '1'); } catch { /* sin almacenamiento */ }
+  await story.play(from, kind);
+  if (kind === 'intro') try { localStorage.setItem(STORY_KEY, '1'); } catch { /* sin almacenamiento */ }
   game.setPaused(false);
   if (screen === 'story') then();
 }
@@ -183,6 +188,7 @@ function enterMenu() {
   $('press').hidden = true;
   $('main-menu').hidden = false;
   $('m-play').textContent = playLabel();
+  $('m-ending').hidden = done.size < LEVELS.length;
   focusables()[0]?.focus({ preventScroll: true });
 }
 
@@ -197,6 +203,7 @@ function toTitle() {
   game.setAttract(true);
   if (game.currentLevel !== nextLevel() || game.snapshot().won) game.load(nextLevel());
   $('m-play').textContent = playLabel();
+  $('m-ending').hidden = done.size < LEVELS.length;
   show('title');
 }
 
@@ -397,6 +404,7 @@ on('press', enterMenu);
 on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
 on('m-story', () => void playStory(() => show('title')));
+on('m-ending', () => void playStory(() => show('title'), 0, 'ending'));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
 const hapticsBtn = $<HTMLButtonElement>('haptics');
@@ -528,6 +536,9 @@ function boot(state: Partial<SaveState> = {}) {
   if (levelAt) play(Number(levelAt[1]) - 1);
   const storyAt = import.meta.env.DEV && /^#story=(\d+(\.\d+)?)$/.exec(location.hash);
   if (storyAt) void playStory(() => show('title'), Number(storyAt[1]));
+  // Depuración: #ending=20 abre la cinemática final en el segundo 20
+  const endingAt = import.meta.env.DEV && /^#ending=(\d+(\.\d+)?)$/.exec(location.hash);
+  if (endingAt) void playStory(() => show('title'), Number(endingAt[1]), 'ending');
   if (import.meta.env.DEV && location.hash === '#editor') {
     started = true;
     $('press').hidden = true;
