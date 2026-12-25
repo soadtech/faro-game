@@ -127,6 +127,12 @@ export class Hero {
     this.pending = null;
   }
 
+  /** Mira hacia un ángulo (0 = +z) sin animar el giro */
+  face(yaw: number) {
+    this.yaw = this.yawTarget = yaw;
+    this.mesh.rotation.set(0, yaw, 0);
+  }
+
   /** Saltito de alegría con el farol en alto (al llegar al faro) */
   celebrate() {
     this.cheer = 1.4;

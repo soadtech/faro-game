@@ -6,7 +6,7 @@ import { Story } from '../src/ui/Story';
 import { ENV } from '../src/world/materials';
 
 function setup() {
-  document.body.innerHTML = `<section id="story"><p class="story-line"></p><div class="story-title"></div><button class="story-skip"></button></section>`;
+  document.body.innerHTML = `<section id="story"><div class="story-fade"></div><p class="story-line"></p><div class="story-title"></div><button class="story-skip"></button></section>`;
   let cinema: Cinema | null = null;
   const saved = { fog: ENV.uFogHigh.value, top: ENV.uSkyTop.value.clone() };
   const game = {
@@ -19,7 +19,7 @@ function setup() {
 }
 
 describe('cinemática de la historia', () => {
-  it('se apagan los faros, la farolera enciende el suyo y termina sola', async () => {
+  it('la vieja farolera pasa la llama, los faros se apagan, la aprendiz enciende el primero y termina sola', async () => {
     vi.useFakeTimers();
     const s = setup();
     const done = s.story.play();
@@ -27,19 +27,21 @@ describe('cinemática de la historia', () => {
     expect(c.scene).toBeInstanceOf(THREE.Scene);
     let t = 0, fogAtNight = 0;
     const subtitles = new Set<string>();
-    while (t < 40 && s.cinema) {
+    while (t < 80 && s.cinema) {
       c.update(1 / 30, t);
       t += 1 / 30;
-      if (Math.abs(t - 20) < 0.02) fogAtNight = ENV.uFogHigh.value;
+      if (Math.abs(t - 47) < 0.02) fogAtNight = ENV.uFogHigh.value;
       subtitles.add(document.querySelector('.story-line')!.textContent!);
       vi.advanceTimersByTime(1000 / 30);
     }
     await done;
     expect(s.cinema).toBeNull();
-    expect(fogAtNight).toBeGreaterThan(3);              // de noche la niebla está alta
+    expect(fogAtNight).toBeGreaterThan(4.5);            // sin el Faro Mayor la niebla sube
     expect(s.sounds).toContain('ignite');                // la farolera llegó y encendió su faro
-    expect(s.sounds.filter(x => x === 'tap')).toHaveLength(6); // seis faros apagados
-    expect(subtitles.size).toBeGreaterThanOrEqual(6);
+    expect(s.sounds.filter(x => x === 'tap')).toHaveLength(7); // siete faros apagados
+    expect(s.sounds).toContain('press');                 // la llama pasa a la aprendiz
+    expect(s.sounds.indexOf('press')).toBeLessThan(s.sounds.indexOf('ignite'));
+    expect(subtitles.size).toBeGreaterThanOrEqual(13);
     expect(ENV.uFogHigh.value).toBe(s.saved.fog);        // el cielo y la niebla vuelven a ser los del juego
     vi.useRealTimers();
   });

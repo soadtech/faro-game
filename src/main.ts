@@ -98,10 +98,10 @@ const story = new Story(game, { sound: e => audio.play(e) }, $('story'));
 const storySeen = () => { try { return localStorage.getItem(STORY_KEY) === '1'; } catch { return true; } };
 
 /** Pone la cinemática; al acabar (o saltarla) sigue con "then" */
-async function playStory(then: () => void) {
+async function playStory(then: () => void, from = 0) {
   show('story');
   game.setPaused(true);
-  await story.play();
+  await story.play(from);
   try { localStorage.setItem(STORY_KEY, '1'); } catch { /* sin almacenamiento */ }
   game.setPaused(false);
   if (screen === 'story') then();
@@ -205,9 +205,9 @@ function play(index: number) {
 /** Desde el título: el faro se enciende antes de empezar a jugar */
 async function playFromTitle() {
   const index = nextLevel();
-  // La primera vez que se empieza la partida, antes, la historia
-  if (index === 0 && !storySeen() && !reduceMotion && !done.size) {
-    await playStory(() => play(0));
+  // Antes del primer nivel (o la primera vez que se juega), la historia
+  if (index === 0 || !storySeen()) {
+    await playStory(() => play(index));
     return;
   }
   if (index !== game.currentLevel || game.snapshot().won) game.load(index);
@@ -342,7 +342,7 @@ function renderLevels() {
       b.append(d);
     }
     b.setAttribute('aria-label', `Nivel ${i + 1}: ${open ? l.title : 'bloqueado'}${done.has(i) ? ', completado' : ''}`);
-    b.addEventListener('click', () => { audio.play('ui'); play(i); });
+    b.addEventListener('click', () => { audio.play('ui'); if (i === 0) void playStory(() => play(0)); else play(i); });
     return [...head, b];
   }));
 }
@@ -501,6 +501,9 @@ function boot(state: Partial<SaveState> = {}) {
   show('title', false);
   $('press').focus({ preventScroll: true });
   // Al guardar un nivel, Vite recarga la página: se vuelve directamente al editor
+  // Depuración: #story=40 abre la cinemática en el segundo 40
+  const storyAt = import.meta.env.DEV && /^#story=(\d+(\.\d+)?)$/.exec(location.hash);
+  if (storyAt) void playStory(() => show('title'), Number(storyAt[1]));
   if (import.meta.env.DEV && location.hash === '#editor') {
     started = true;
     $('press').hidden = true;
