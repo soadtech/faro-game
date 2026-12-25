@@ -3,14 +3,16 @@ import * as THREE from 'three';
 export type Hit = THREE.Intersection;
 
 export interface InputHandlers {
-  /** ¿Se puede arrastrar lo que hay bajo el puntero? */
-  canDrag(hit: Hit): boolean;
+  /** ¿Se puede arrastrar lo que hay bajo el puntero? (sin hit: el cielo) */
+  canDrag(hit: Hit | undefined): boolean;
   onTap(hit: Hit | undefined): void;
   /** p: posición del puntero en píxeles de la ventana */
-  onDragStart(hit: Hit, p: { x: number; y: number }): void;
+  onDragStart(hit: Hit | undefined, p: { x: number; y: number }): void;
   onDrag(p: { x: number; y: number }): void;
   onDragEnd(): void;
   cursor(hit: Hit | undefined): string;
+  /** Rueda del ratón o desplazamiento del trackpad (eje dominante, en píxeles) */
+  onWheel?(delta: number): void;
 }
 
 interface Press {
@@ -41,7 +43,16 @@ export class Input {
     canvas.addEventListener('pointermove', this.move);
     canvas.addEventListener('pointerup', this.up);
     canvas.addEventListener('pointercancel', this.cancel);
+    canvas.addEventListener('wheel', this.wheel, { passive: false });
   }
+
+  private wheel = (e: WheelEvent) => {
+    if (!this.h.onWheel) return;
+    e.preventDefault();
+    const scale = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1; // líneas o páginas → píxeles
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    this.h.onWheel(d * scale);
+  };
 
   private pick(e: PointerEvent): Hit | undefined {
     const r = this.canvas.getBoundingClientRect();
@@ -52,7 +63,7 @@ export class Input {
 
   private down = (e: PointerEvent) => {
     const hit = this.pick(e);
-    const draggable = !!hit && this.h.canDrag(hit);
+    const draggable = this.h.canDrag(hit);
     this.press = { x: e.clientX, y: e.clientY, hit, draggable, dragging: false };
     if (draggable) this.canvas.setPointerCapture(e.pointerId);
   };
@@ -60,7 +71,7 @@ export class Input {
   private move = (e: PointerEvent) => {
     const p = this.press;
     if (!p) { this.canvas.style.cursor = this.h.cursor(this.pick(e)); return; }
-    if (!p.draggable || !p.hit) return;
+    if (!p.draggable) return;
     if (!p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_THRESHOLD) {
       p.dragging = true;
       this.canvas.style.cursor = 'grabbing';

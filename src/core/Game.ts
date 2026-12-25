@@ -4,7 +4,7 @@ import { IsoCamera } from '../camera/IsoCamera';
 import { LEVELS } from '../levels';
 import type { SaveState, SoundEvent, Vec3 } from '../types';
 import type { Block } from '../world/Block';
-import { viewYaw } from '../world/grid';
+import { QUARTER, viewYaw } from '../world/grid';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
 import { ENV, applySky } from '../world/materials';
@@ -52,6 +52,12 @@ export class Game {
   /** Vista a la que se está girando la cámara (se aplica al grafo al terminar) */
   private pendingView: number | null = null;
   private undoStack: Undo[] = [];
+  /** Arrastre sobre el cielo para girar la vista */
+  private viewDrag: { x: number; yaw: number } | null = null;
+  private wheelAccum = 0;
+  private wheelIdle = 0;
+  /** Ya giró en este gesto de rueda (la inercia del trackpad no encadena giros) */
+  private wheelSpent = false;
   private hinted: Mechanism | null = null;
 
   constructor(container: HTMLElement, events: GameEvents, opts: { reduceMotion?: boolean } = {}) {
@@ -82,15 +88,16 @@ export class Game {
     };
 
     new Input(this.renderer.domElement, () => this.iso.camera, () => this.level.pickables, {
-      canDrag: hit => !!mechOf(hit) && !mechOf(hit)!.locked && this.canMove(),
+      canDrag: hit => this.canMove() && (!!freeMech(hit) || this.canRotateView),
       onDragStart: (hit, p) => {
-        const mech = mechOf(hit);
-        if (!mech) return;
+        const mech = freeMech(hit);
+        if (!mech) { this.viewDrag = { x: p.x, yaw: this.iso.currentYaw }; this.clearHint(); return; }
         this.pushUndo();
         this.drag = { mech, last: p };
         this.beginMove(mech);
       },
       onDrag: p => {
+        if (this.viewDrag) { this.dragView(p.x); return; }
         const d = this.drag;
         if (!d) return;
         const delta = d.mech.dragDelta(d.last, p, this.toScreen);
@@ -99,12 +106,15 @@ export class Game {
         this.sound('turn', delta * (d.mech instanceof Slider ? 0.8 : 1));
       },
       onDragEnd: () => {
+        if (this.viewDrag) { this.endViewDrag(); return; }
         const d = this.drag;
         this.drag = null;
         if (d) this.moveTo(d.mech, d.mech.snapValue());
       },
       onTap: hit => this.tap(hit),
-      cursor: hit => (mechOf(hit) && !mechOf(hit)!.locked && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' : 'default'),
+      cursor: hit => (freeMech(hit) && this.canMove() ? 'grab' : this.topNodeOf(hit) ? 'pointer' :
+        this.canRotateView && this.canMove() ? 'grab' : 'default'),
+      onWheel: d => this.wheel(d),
     });
 
     const resize = () => {
@@ -154,7 +164,7 @@ export class Game {
     const size = box.getSize(new THREE.Vector3());
     this.iso.setYaw(viewYaw(view), true);
     this.iso.setFocus(pts);
-    this.env.setYaw(viewYaw(view));
+    this.viewDrag = null;
     ENV.uFocus.value.copy(center);
     this.env.setFocus(center, Math.max(size.x, size.z) / 2);
 
@@ -185,7 +195,9 @@ export class Game {
       this.updateZoom(dt);
       this.updateIntro(dt);
       this.iso.update(dt, this.animate);
+      this.env.setYaw(this.iso.currentYaw); // lo lejano acompaña a la cámara en todo momento
       this.updateView();
+      this.wheelIdle += dt;
       this.iso.camera.getWorldDirection(ENV.uView.value).negate();
       ENV.uTime.value = this.animate ? t : 0;
       this.env.update(this.animate ? t : 0);
@@ -262,10 +274,7 @@ export class Game {
     const viewChanged = u.view !== this.level.view;
     this.level.applyState(u.states, u.view);
     this.hero.place(this.level.graph.get(...u.hero) ?? this.level.startNode);
-    if (viewChanged) {
-      this.iso.setYaw(this.nearestYaw(u.view));
-      this.env.setYaw(viewYaw(u.view));
-    }
+    if (viewChanged) this.iso.setYaw(this.nearestYaw(u.view));
     this.sound('settle');
     this.events.onChange();
   }
@@ -302,7 +311,7 @@ export class Game {
 
   private canMove() {
     return !this.paused && !this.intro && !this.hero.moving && !this.move && !this.iso.revealing &&
-      !this.iso.turning && !this.won;
+      !this.iso.turning && !this.viewDrag && !this.won;
   }
 
   private pushUndo() {
@@ -324,11 +333,49 @@ export class Game {
     this.level.view = this.pendingView;
     this.pendingView = null;
     this.level.rebuild();
-    this.env.setYaw(viewYaw(this.level.view));
     const n = this.hero.node;
     this.hero.place(this.level.graph.get(n.x, n.y, n.z) ?? this.level.startNode);
     this.sound('settle');
     this.events.onChange();
+  }
+
+  /** El mundo sigue al dedo: un cuarto de vuelta por cada ~35 % del ancho */
+  private dragView(x: number) {
+    const d = this.viewDrag!;
+    const w = this.renderer.domElement.clientWidth || 1;
+    // Arrastrar a la derecha mueve el mundo a la derecha (la cámara orbita al revés)
+    this.iso.setYaw(d.yaw - ((x - d.x) / (w * 0.35)) * QUARTER, true);
+  }
+
+  /** Al soltar, encaja en la vista más cercana; un tirón corto ya cuenta como giro */
+  private endViewDrag() {
+    const d = this.viewDrag!;
+    this.viewDrag = null;
+    const cur = this.iso.currentYaw, moved = cur - d.yaw;
+    let steps = Math.round(moved / QUARTER);
+    if (steps === 0 && Math.abs(moved) > QUARTER * 0.25) steps = Math.sign(moved);
+    const target = d.yaw + steps * QUARTER;
+    const view = (((Math.round(-target / QUARTER)) % 4) + 4) % 4;
+    this.iso.setYaw(target);
+    if (view !== this.level.view) {
+      // El estado de deshacer es el de antes del arrastre (la vista aún no ha cambiado)
+      this.pushUndo();
+      this.pendingView = view;
+      this.sound('view');
+    }
+  }
+
+  /** Rueda o trackpad: al acumular un golpe completo, un cuarto de vuelta */
+  private wheel(delta: number) {
+    if (!this.canRotateView) return;
+    if (this.wheelIdle > 0.25) { this.wheelAccum = 0; this.wheelSpent = false; } // gesto nuevo
+    this.wheelIdle = 0;
+    if (this.wheelSpent || !this.canMove()) { this.wheelAccum = 0; return; }
+    this.wheelAccum += delta;
+    if (Math.abs(this.wheelAccum) < 80) return;
+    this.rotateView(this.wheelAccum > 0 ? 1 : -1);
+    this.wheelAccum = 0;
+    this.wheelSpent = true;
   }
 
   private tap(hit: Hit | undefined) {
@@ -459,7 +506,8 @@ export class Game {
   }
 }
 
-function mechOf(hit: Hit | undefined): Mechanism | null {
+/** La pieza bajo el puntero, si se puede mover a mano */
+function freeMech(hit: Hit | undefined): Mechanism | null {
   const m = hit?.object.userData.mech;
-  return m instanceof Mechanism ? m : null;
+  return m instanceof Mechanism && !m.locked ? m : null;
 }

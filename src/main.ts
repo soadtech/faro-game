@@ -144,6 +144,10 @@ function showBanner() {
   b.classList.remove('show');
   void b.offsetWidth; // reinicia la animación
   b.classList.add('show');
+  // Primer nivel con giro de vista: explica cómo se hace, después del rótulo
+  if (game.canRotateView && !LEVELS.slice(0, game.currentLevel).some(l => l.rotateView)) {
+    setTimeout(() => tip('Arrastra sobre el cielo o usa la rueda del ratón para girar la vista.'), 2600);
+  }
 }
 
 function pause() {
