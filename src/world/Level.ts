@@ -3,7 +3,7 @@ import type { ButtonDef, LevelDef } from '../types';
 import type { Block } from './Block';
 import { buildDecor, type Decor } from './decor';
 import { key, topOf } from './grid';
-import { BOX, MAT, SHARED, glowSprite, share } from './materials';
+import { BOX, MAT, SHARED, decal, glowSprite, share } from './materials';
 import type { Mechanism } from './Mechanism';
 import { PathGraph, type PathNode } from './PathGraph';
 import { Lamp, Mirror, traceBeams } from './Light';
@@ -117,10 +117,10 @@ export class Level {
     this.goal.add(glowSprite(0xffc46b, 1.1, 0.8));
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(0.28, 0.38, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.8 }),
+      decal(new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.8 })),
     );
     halo.rotation.x = -Math.PI / 2;
-    halo.position.copy(this.goalTop).setY(this.goalTop.y + 0.01);
+    halo.position.copy(this.goalTop).setY(this.goalTop.y + 0.02);
     this.root.add(this.goal, halo, this.beams);
 
     this.rebuild();

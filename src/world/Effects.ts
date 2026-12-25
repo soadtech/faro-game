@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { glowSprite, share } from './materials';
+import { decal, glowSprite, share } from './materials';
 
 interface Particle {
   obj: THREE.Object3D & { material: THREE.Material & { opacity: number } };
@@ -34,7 +34,7 @@ export class Effects {
 
   /** Anillo que se expande sobre una superficie */
   ring(at: THREE.Vector3, color = 0xffd08a, scale = 1) {
-    const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false }));
+    const m = new THREE.Mesh(RING, decal(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0 })));
     m.position.copy(at).setY(at.y + 0.02);
     m.renderOrder = 4;
     this.add(m, new THREE.Vector3(), { life: 0.8, size: [0.5 * scale, 2 * scale], alpha: 0.85, drag: 0 });

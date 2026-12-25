@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAT, glowSprite } from '../world/materials';
+import { MAT, decal, glowSprite } from '../world/materials';
 import type { PathGraph, PathNode } from '../world/PathGraph';
 
 interface Waypoint { p: THREE.Vector3; jump?: boolean; node?: PathNode }
@@ -90,10 +90,10 @@ export class Hero {
     // Sombra de contacto: un disco oscuro y suave bajo los pies
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.2 * SCALE, 20),
-      new THREE.MeshBasicMaterial({ color: 0x5a2a2a, transparent: true, opacity: 0.22, depthWrite: false }),
+      decal(new THREE.MeshBasicMaterial({ color: 0x5a2a2a, transparent: true, opacity: 0.22 })),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.005;
+    shadow.position.y = 0.02;
     this.mesh.add(shadow, this.body);
     this.refreshFigure();
   }

@@ -8,7 +8,7 @@ import { QUARTER, viewYaw } from '../world/grid';
 import { Effects } from '../world/Effects';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
-import { ENV, applySky, glowSprite } from '../world/materials';
+import { ENV, applySky, decal, glowSprite } from '../world/materials';
 
 const FOG = { high: -0.3, low: -3.8 };
 /** Secuencia de encender el faro (segundos desde que llega a la meta) */
@@ -104,7 +104,7 @@ export class Game {
 
     this.marker = new THREE.Mesh(
       new THREE.RingGeometry(0.22, 0.32, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }),
+      decal(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })),
     );
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker, this.hero.mesh, this.fx.root, this.lightOrb);
@@ -530,7 +530,7 @@ export class Game {
     if (this.iso.revealing || this.iso.turning || this.won || this.move || this.intro > 0 || this.editing) return;
     const node = this.topNodeOf(hit);
     if (!node) return;
-    this.marker.position.copy(node.center).setY(node.center.y + 0.01);
+    this.marker.position.copy(node.center).setY(node.center.y + 0.02);
     this.marker.material.opacity = 1;
     this.sound('tap');
     if (this.hero.moving) this.hero.pending = node;
@@ -628,7 +628,7 @@ export class Game {
     const target = this.level.graph.get(...a.at);
     const mark = () => {
       if (!target) return;
-      this.marker.position.copy(target.center).setY(target.center.y + 0.01);
+      this.marker.position.copy(target.center).setY(target.center.y + 0.02);
       this.marker.material.opacity = 1.6;
     };
     if (a.type === 'goal') { mark(); this.events.onTip('Ya puedes llegar al faro: ve a la casilla marcada.'); return; }

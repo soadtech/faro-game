@@ -23,6 +23,20 @@ export const ENV = {
 
 export const DEFAULT_SKY: SkyDef = { top: 0xfde6cc, mid: 0xf9bb9c, low: 0xee907f, sun: [0.8, 0.76] };
 
+/**
+ * Para lo que se dibuja pegado al suelo (sombra de la farolera, anillos): se pinta
+ * siempre por encima de la cara en la que se apoya. Sin esto, con la poca precisión
+ * de profundidad de algunos móviles, el suelo lo tapa a ratos y parpadea al mover
+ * la cámara.
+ */
+export function decal<T extends THREE.Material>(m: T): T {
+  m.depthWrite = false;
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -2;
+  m.polygonOffsetUnits = -8;
+  return m;
+}
+
 /** Cambia el cielo de toda la escena (la niebla lo sigue sola) */
 export function applySky(s: SkyDef = DEFAULT_SKY) {
   ENV.uSkyTop.value.set(s.top);
