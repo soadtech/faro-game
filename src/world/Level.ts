@@ -6,6 +6,7 @@ import { key, topOf } from './grid';
 import { BOX, MAT, SHARED, glowSprite, share } from './materials';
 import type { Mechanism } from './Mechanism';
 import { PathGraph, type PathNode } from './PathGraph';
+import { Lamp, Mirror, traceBeams } from './Light';
 import { Rotor } from './Rotor';
 import { FACING, buildSlope } from './shapes';
 import { Slider } from './Slider';
@@ -13,14 +14,29 @@ import { Slider } from './Slider';
 interface Button { def: ButtonDef; plate: THREE.Mesh; glow: THREE.Sprite }
 
 const PLATE_GEO = share(new THREE.CylinderGeometry(0.3, 0.32, 0.08, 24));
+// Cristal apagado: casi transparente, con las aristas marcadas
+const GLASS_OFF = share(new THREE.MeshBasicMaterial({ color: 0xd4f1f6, transparent: true, opacity: 0.22, depthWrite: false }));
+const GLASS_EDGES = share(new THREE.EdgesGeometry(BOX));
+const GLASS_LINE = share(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+// Haz de luz: un núcleo brillante y un halo más ancho, con mezcla aditiva
+const BEAM_GEO = share(new THREE.BoxGeometry(1, 1, 1));
+const BEAM_CORE = share(new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+const BEAM_HALO = share(new THREE.MeshBasicMaterial({ color: 0xffb85c, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
 
 /** Construye un nivel a partir de sus datos y mantiene su grafo de caminos */
 export class Level {
   readonly def: LevelDef;
   readonly root = new THREE.Group();
   readonly blocks: Block[] = [];
-  /** Piezas móviles: primero rotores, luego deslizadores */
+  /** Piezas móviles: rotores, deslizadores, focos y espejos, en ese orden */
   readonly mechs: Mechanism[] = [];
+  readonly lamps: Lamp[] = [];
+  readonly mirrors: Mirror[] = [];
+  /** Celdas de cristal iluminadas ahora mismo */
+  lit = new Set<string>();
+  private beams = new THREE.Group();
+  private segments: { from: THREE.Vector3; to: THREE.Vector3 }[] = [];
+  private beamsDirty = false;
   readonly pickables: THREE.Object3D[] = [];
   readonly graph = new PathGraph();
   /** Objetos del decorado (el editor los toca para borrarlos); userData.decor = índice en def.decor */
@@ -46,16 +62,27 @@ export class Level {
         this.root.add(group);
         continue;
       }
-      const mesh = new THREE.Mesh(BOX, MAT[kind]);
+      const glass = kind === 'glass';
+      const mesh = new THREE.Mesh(BOX, glass ? GLASS_OFF : MAT[kind]);
       mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-      const block: Block = { x, y, z, walk: kind === 'path', mesh };
+      if (glass) {
+        const edges = new THREE.LineSegments(GLASS_EDGES, GLASS_LINE);
+        edges.raycast = () => {}; // no se toca: se toca el cubo
+        mesh.add(edges);
+      }
+      const block: Block = { x, y, z, walk: kind === 'path' || glass, mesh, glass };
       mesh.userData.block = block;
       this.blocks.push(block);
       this.pickables.push(mesh);
       this.root.add(mesh);
     }
 
-    const mechs = [...(def.rotors ?? []).map(d => new Rotor(d)), ...(def.sliders ?? []).map(d => new Slider(d))];
+    this.lamps.push(...(def.lamps ?? []).map(d => new Lamp(d)));
+    this.mirrors.push(...(def.mirrors ?? []).map(d => new Mirror(d)));
+    const mechs = [
+      ...(def.rotors ?? []).map(d => new Rotor(d)), ...(def.sliders ?? []).map(d => new Slider(d)),
+      ...this.lamps, ...this.mirrors,
+    ];
     for (const m of mechs) {
       this.mechs.push(m);
       this.blocks.push(...m.blocks);
@@ -94,13 +121,59 @@ export class Level {
     );
     halo.rotation.x = -Math.PI / 2;
     halo.position.copy(this.goalTop).setY(this.goalTop.y + 0.01);
-    this.root.add(this.goal, halo);
+    this.root.add(this.goal, halo, this.beams);
 
     this.rebuild();
   }
 
   rebuild() {
-    this.graph.rebuild(this.blocks, this.view);
+    this.traceLight();
+    // El cristal sin luz no existe para el personaje: ni se pisa ni tapa nada
+    const blocks = this.lit.size || this.blocks.some(b => b.glass)
+      ? this.blocks.filter(b => !b.glass || this.lit.has(key(b.x, b.y, b.z)))
+      : this.blocks;
+    this.graph.rebuild(blocks, this.view);
+  }
+
+  /** Sigue los haces de luz, enciende el cristal que tocan y dibuja los rayos */
+  private traceLight() {
+    if (!this.lamps.length && !this.blocks.some(b => b.glass)) return;
+    const solid = new Set<string>(), glass = new Set<string>();
+    for (const b of this.blocks) {
+      if (b.mech instanceof Mirror) continue;
+      (b.glass ? glass : solid).add(key(b.x, b.y, b.z));
+    }
+    const { lit, segments } = traceBeams(this.lamps, this.mirrors, solid, glass);
+    this.lit = lit;
+    for (const b of this.blocks) {
+      if (b.glass) (b.mesh as THREE.Mesh).material = lit.has(key(b.x, b.y, b.z)) ? MAT.glassLit : GLASS_OFF;
+    }
+    this.segments = segments;
+    this.beamsDirty = true;
+  }
+
+  /** Dibuja los rayos (solo al pintar: el solucionador reconstruye miles de veces) */
+  private drawBeams() {
+    this.beamsDirty = false;
+    this.beams.clear();
+    for (const { from, to } of this.segments) {
+      const len = from.distanceTo(to);
+      if (len < 1e-3) continue;
+      const mid = from.clone().add(to).multiplyScalar(0.5);
+      const alongX = Math.abs(to.x - from.x) > Math.abs(to.z - from.z);
+      for (const [mat, w] of [[BEAM_CORE, 0.07], [BEAM_HALO, 0.22]] as const) {
+        const m = new THREE.Mesh(BEAM_GEO, mat);
+        m.position.copy(mid);
+        m.scale.set(alongX ? len : w, w, alongX ? w : len);
+        m.raycast = () => {};
+        this.beams.add(m);
+      }
+    }
+  }
+
+  /** ¿Seguiría existiendo esta casilla (el cristal iluminado) tras el último cambio? */
+  hasNode(cell: { x: number; y: number; z: number }) {
+    return !!this.graph.get(cell.x, cell.y, cell.z);
   }
 
   /** Coloca piezas y vista de golpe (lo usan deshacer y el solucionador) */
@@ -162,6 +235,7 @@ export class Level {
       b.plate.position.y += (y - b.plate.position.y) * Math.min(1, dt * 10);
       b.glow.material.opacity += ((on ? 0.8 : 0) - b.glow.material.opacity) * Math.min(1, dt * 4);
     }
+    if (this.beamsDirty) this.drawBeams();
     this.goal.visible = !lit;
     if (!animate) return;
     this.goal.rotation.y += dt * 1.2;

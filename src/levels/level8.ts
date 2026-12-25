@@ -6,7 +6,7 @@ import { line } from './helpers';
  * caminos imposibles que aparecen desde ángulos distintos.
  */
 export const level8: LevelDef = {
-  title: 'El último faro',
+  title: 'El faro de la muralla',
   start: [0, 0, 0],
   goal: [11, 8, 6],
   rotateView: true,

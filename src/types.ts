@@ -1,7 +1,10 @@
 export type Vec3 = [number, number, number];
 
-/** path: se camina por encima · base: decorado · stair/ramp: suben una altura hacia "up" */
-export type BlockKind = 'path' | 'base' | 'stair' | 'ramp';
+/**
+ * path: se camina por encima · base: decorado · stair/ramp: suben una altura hacia "up"
+ * glass: pasarela de cristal, solo es sólida mientras la atraviesa un haz de luz
+ */
+export type BlockKind = 'path' | 'base' | 'stair' | 'ramp' | 'glass';
 export type Facing = 'x' | '-x' | 'z' | '-z';
 
 export interface BlockDef {
@@ -12,7 +15,7 @@ export interface BlockDef {
   up?: Facing;
 }
 
-/** Botón en el suelo: al pisarlo, la pieza "mech" (índice: rotores y luego deslizadores) va al estado "state" */
+/** Botón en el suelo: al pisarlo, la pieza "mech" (índice: rotores, deslizadores, focos y espejos) va al estado "state" */
 export interface ButtonDef {
   at: Vec3;
   mech: number;
@@ -44,6 +47,21 @@ export interface SliderDef {
   locked?: boolean;
 }
 
+/** Foco: lanza un haz horizontal desde su casilla. dir: 0 → +x, 1 → -z, 2 → -x, 3 → +z */
+export interface LampDef {
+  at: Vec3;
+  dir: number;
+  /** Solo lo giran los botones */
+  locked?: boolean;
+}
+
+/** Espejo: desvía el haz 90°. state 0: diagonal (1, 1); 1: diagonal (1, -1) */
+export interface MirrorDef {
+  at: Vec3;
+  state: number;
+  locked?: boolean;
+}
+
 /** Colores del cielo (y tinte de la escena) de un nivel */
 export interface SkyDef {
   top: number;
@@ -70,6 +88,8 @@ export interface LevelDef {
   blocks: BlockDef[];
   rotors?: RotorDef[];
   sliders?: SliderDef[];
+  lamps?: LampDef[];
+  mirrors?: MirrorDef[];
   buttons?: ButtonDef[];
   decor?: DecorDef[];
   sky?: SkyDef;

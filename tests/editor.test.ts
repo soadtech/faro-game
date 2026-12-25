@@ -47,7 +47,7 @@ describe('editor de niveles', () => {
   });
 
   it('monta la interfaz con todas las herramientas', () => {
-    expect(document.querySelectorAll('[data-tool]').length).toBe(16);
+    expect(document.querySelectorAll('[data-tool]').length).toBe(19);
     expect((document.getElementById('ed-title') as HTMLInputElement).value).toBe('Nivel nuevo');
   });
 
@@ -78,6 +78,24 @@ describe('editor de niveles', () => {
     p.apply({ ok: true, cell: [5, 0, 0], shape: 'cube', mech: 0 }, 'erase');
     expect(p.draft.rotors).toHaveLength(0);
     expect(p.draft.buttons).toHaveLength(0);
+  });
+
+  it('focos, espejos y cristal: los botones siguen apuntando a su pieza al añadir otras', () => {
+    p.apply({ ok: true, cell: [0, 0, -2], shape: 'cube' }, 'lamp');
+    p.apply({ ok: true, cell: [2, 0, -2], shape: 'cube' }, 'mirror');
+    expect(p.draft.lamps).toEqual([{ at: [0, 0, -2], dir: 0 }]);
+    expect(p.sel).toEqual({ kind: 'mech', index: 1 }); // foco 0, espejo 1
+    p.apply({ ok: true, cell: [1, 0, 0], shape: 'top' }, 'button');
+    expect(p.draft.buttons).toEqual([{ at: [1, 0, 0], mech: 1, state: 1 }]);
+    // Una rueda nueva va delante en la numeración: el botón pasa a la pieza 2
+    p.apply({ ok: true, cell: [6, 0, 0], shape: 'cube' }, 'rotor');
+    expect(p.draft.buttons![0].mech).toBe(2);
+    p.apply({ ok: true, cell: [2, 0, 2], shape: 'cube' }, 'glass');
+    expect(p.draft.blocks.filter(b => b.kind === 'glass')).toHaveLength(1);
+    // Al borrar el foco, el botón del espejo sigue en su sitio
+    p.apply({ ok: true, cell: [0, 0, -2], shape: 'cube', mech: 1 }, 'erase');
+    expect(p.draft.lamps).toHaveLength(0);
+    expect(p.draft.buttons).toEqual([{ at: [1, 0, 0], mech: 1, state: 1 }]);
   });
 
   it('analiza: el nivel inicial se gana sin hacer nada', () => {

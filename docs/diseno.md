@@ -1,0 +1,55 @@
+# Faro — documento de diseño
+
+Decisiones de identidad tomadas antes de la primera demo. El objetivo es que el
+juego tenga sello propio: todo sale de dos ideas, **la niebla** y **la luz**.
+
+## Premisa
+
+El archipiélago del cielo vivía alrededor de sus faros. Una noche, una niebla
+subió desde el mar de nubes, apagó los faros uno a uno y se tragó las islas.
+
+La **farolera**, la última guardiana, sube de isla en isla con su farol. Cada
+faro que enciende disipa la niebla a su alrededor y deja ver la isla siguiente.
+
+Se cuenta con muy poco texto: una frase al empezar cada capítulo y lo que se ve
+al encender cada faro (la niebla se retira).
+
+## Protagonista: la farolera
+
+- Silueta triangular: capa larga hasta los pies y capucha terminada en punta.
+- Farol de latón colgado de la mano; es la única luz cálida de la escena.
+- Colores: capa azul petróleo, ribete de latón, botas oscuras. Así destaca sobre
+  la arquitectura clara y los cielos cálidos.
+- Animación por piezas (sin esqueleto): pasos, vuelo de la capa, balanceo del
+  farol, mirar alrededor, celebrar.
+- El modelo se genera con `scripts/blender/farolera.py` y se exporta a
+  `public/models/farolera.glb`. El juego cambia sus materiales por los de la
+  paleta del juego, según el nombre de cada material.
+
+## Capítulos
+
+| Capítulo | Cielo | Mecánicas | Frase de apertura |
+|---|---|---|---|
+| I · Las islas del alba | Atardecer cálido | Andar, ruedas, ilusiones | «La niebla se llevó las islas. Solo queda una luz.» |
+| II · La muralla de la mañana | Mañana | Ascensores, deslizadores, botones, girar la vista | «Detrás de cada faro, otra isla espera.» |
+| III · El crepúsculo de cristal | Crepúsculo | Luz y espejos | «Hay caminos que solo existen mientras alguien los ilumina.» |
+| IV · La noche del último faro | Noche | Todo combinado | «El último faro es el más alto.» |
+
+## Mecánica propia: luz y espejos
+
+- Un **foco** lanza un haz recto en horizontal, siempre a la altura de su casilla.
+  Los focos pueden ser fijos o giratorios (cuatro direcciones, como las ruedas).
+- Un **espejo** desvía el haz 90°. Los espejos giratorios alternan entre las dos
+  diagonales al tocarlos.
+- Las **pasarelas de cristal** solo son sólidas mientras el haz las atraviesa.
+  Sin luz se ven translúcidas y no se puede pisar sobre ellas.
+- El haz avanza por el aire y por el cristal; se detiene al chocar con cualquier
+  otro bloque.
+- La luz es física, no hace trucos de perspectiva. Las ilusiones siguen siendo
+  cosa de la cámara. Combinar las dos es el material del capítulo IV.
+
+## Lo que evitamos
+
+Para no parecernos a Monument Valley: nada de compañero que hace de puente ni de
+manivelas que giran toda la estructura. Las mecánicas nuevas salen de la luz y la
+niebla.

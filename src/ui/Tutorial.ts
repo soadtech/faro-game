@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import { Rotor } from '../world/Rotor';
 import { Slider } from '../world/Slider';
+import { Lamp, Mirror } from '../world/Light';
+import type { Mechanism } from '../world/Mechanism';
 
-type Kind = 'walk' | 'rotor' | 'slider' | 'button' | 'view';
+type Kind = 'walk' | 'rotor' | 'slider' | 'button' | 'view' | 'lamp' | 'mirror';
 
 const TEXT: Record<Kind, string> = {
   walk: 'Toca un camino para andar hasta allí.',
@@ -11,8 +13,17 @@ const TEXT: Record<Kind, string> = {
   slider: 'Arrastra el asa a lo largo del raíl para mover la plataforma.',
   button: 'Pisa el botón: mueve una pieza a distancia.',
   view: 'Arrastra sobre el cielo para girar la vista.',
+  lamp: 'Gira el foco con su manivela: el cristal que ilumina se vuelve sólido.',
+  mirror: 'Gira el espejo para desviar la luz hacia otro lado.',
 };
-const ORDER: Kind[] = ['walk', 'rotor', 'slider', 'button', 'view'];
+const ORDER: Kind[] = ['walk', 'rotor', 'slider', 'button', 'view', 'lamp', 'mirror'];
+/** Qué pieza enseña cada gesto de arrastre */
+const PIECE: Partial<Record<Kind, (m: Mechanism) => boolean>> = {
+  rotor: m => m instanceof Rotor,
+  slider: m => m instanceof Slider,
+  lamp: m => m instanceof Lamp,
+  mirror: m => m instanceof Mirror,
+};
 const STORE = 'faro.tutorial';
 const CYCLE = 2.2; // segundos que dura cada repetición del gesto
 
@@ -81,6 +92,8 @@ export class Tutorial {
       walk: this.game.currentLevel === 0,
       rotor: free.some(m => m instanceof Rotor),
       slider: free.some(m => m instanceof Slider),
+      lamp: free.some(m => m instanceof Lamp),
+      mirror: free.some(m => m instanceof Mirror),
       button: !!def.buttons?.length,
       view: !!def.rotateView,
     };
@@ -121,11 +134,11 @@ export class Tutorial {
         this.done = () => heroKey() !== startHero;
         return true;
       }
-      case 'rotor': case 'slider': {
-        const m = lv.mechs.find(x => !x.locked && (kind === 'rotor' ? x instanceof Rotor : x instanceof Slider));
+      case 'rotor': case 'slider': case 'lamp': case 'mirror': {
+        const m = lv.mechs.find(x => !x.locked && PIECE[kind]!(x));
         if (!m?.knobs[0]) return false;
         const knob = () => m.knobs[0].getWorldPosition(new THREE.Vector3());
-        if (m instanceof Rotor) {
+        if (!(m instanceof Slider)) {
           this.pose = k => {
             const c = g.screenOf(m.center()), p = g.screenOf(knob());
             const a0 = Math.atan2(p.y - c.y, p.x - c.x), r = Math.hypot(p.x - c.x, p.y - c.y);

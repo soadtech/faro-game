@@ -136,9 +136,15 @@ export const MAT = {
   window: facet(0x2a4a55, { x: 0x23404b, z: 0x1c3540 }),
   windowLit: facet(0xffd28a, { x: 0xffc579, z: 0xffb76a, emissive: 0x402000 }),
   goal: facet(0xffe29a, { emissive: 0x804000 }),
-  heroBody: facet(0x2b4652),
+  /** Capa de la farolera: azul petróleo */
+  heroBody: facet(0x2f6273, { x: 0x244f5e, z: 0x1b3d4a }),
+  heroBoots: facet(0x3b2a2a),
+  brass: facet(0xe8b45c, { x: 0xc9913f, z: 0x9c6a2e }),
   heroSkin: facet(0xf8e9da),
   lantern: facet(0xffd28a, { emissive: 0xc06000 }),
+  /** Cristal iluminado: sólido y luminoso */
+  glassLit: facet(0xe9fbff, { x: 0xb8eef5, z: 0x86d3e0, emissive: 0x204850 }),
+  mirror: facet(0xd8eef2, { x: 0x9fc9d2, z: 0x7aa8b4, emissive: 0x101820, side: THREE.DoubleSide }),
   cloud: facet(0xfff8f1, { x: 0xffe2d4, z: 0xf4c3b6 }),
   rock: facet(0xe7a98c, { x: 0xc9806e, z: 0x9c5c5a }),
   bird: facet(0x7a4d52, { side: THREE.DoubleSide }),

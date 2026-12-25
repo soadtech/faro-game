@@ -15,6 +15,8 @@ export interface Block extends Cell {
   /** Dirección [dx, dz] hacia la que sube una escalera o rampa */
   up?: readonly [number, number];
   mech?: Mechanism;
+  /** Pasarela de cristal: solo cuenta como camino mientras está iluminada */
+  glass?: boolean;
   /** Rotor: posición relativa al pivote */
   lx?: number;
   lz?: number;

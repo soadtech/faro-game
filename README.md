@@ -32,16 +32,35 @@ src/
   world/Mechanism.ts   base de las piezas móviles (estados, arrastre, encaje)
   world/Rotor.ts       plataformas giratorias
   world/Slider.ts      plataformas deslizantes y ascensores
+  world/Light.ts       focos, espejos y el recorrido del haz (enciende el cristal)
+  world/Effects.ts     polvo, destellos, anillos y chispas
   world/shapes.ts      escaleras y rampas
   world/decor.ts       arcos, cúpulas, ventanas, cornisas y el faro
   world/Environment.ts cielo, nubes, islas lejanas, motas de luz y pájaros
   audio/GameAudio.ts   música generativa y efectos con Web Audio
   world/grid.ts        utilidades de cuadrícula
   world/materials.ts   paleta y geometría compartida
-  actors/Hero.ts       personaje y movimiento
-  levels/              datos de cada nivel
+  actors/Hero.ts       la farolera: modelo, animación y movimiento
+  ui/Tutorial.ts       mano animada que enseña cada mecánica
+  levels/              datos de cada nivel; chapters.ts agrupa los capítulos
 public/models/         modelos .glb exportados de Blender
+scripts/blender/       scripts que generan esos modelos
+docs/diseno.md         historia, protagonista, capítulos y mecánicas
 ```
+
+## Modelos de Blender
+
+Los modelos se generan por código, así que se pueden retocar y volver a exportar:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
+  -P scripts/blender/farolera.py -- public/models/farolera.glb
+```
+
+El juego cambia los materiales del modelo por los de su paleta según su nombre
+(`cape`, `trim`, `skin`, `boots`, `glass`) y anima las piezas por su nombre
+(`Cape`, `Head`, `Arm`, `Lantern`, `FootL`, `FootR`). Si el modelo no carga, usa
+una figura hecha por código con las mismas piezas.
 
 ## Publicar
 

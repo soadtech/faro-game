@@ -39,7 +39,7 @@ export function compressBlocks(blocks: readonly BlockDef[]): string[] {
       out.push(`...line('${kind}', ${vec(b.at)}, ${vec(end)}),`);
     }
   };
-  for (const kind of ['path', 'base'] as const) {
+  for (const kind of ['path', 'base', 'glass'] as const) {
     take(kind, 1, 2); // columnas
     take(kind, 0, 2); // tramos en x
     take(kind, 2, 2); // tramos en z
@@ -75,6 +75,8 @@ export function levelToCode(def: LevelDef, name: string): string {
     `{ pivot: ${vec(r.pivot)}, tiles: [${r.tiles.map(vec).join(', ')}], orient: ${r.orient}${r.locked ? ', locked: true' : ''} },`));
   list('sliders', (def.sliders ?? []).map(s =>
     `{ tiles: [${s.tiles.map(vec).join(', ')}], axis: '${s.axis}', min: ${s.min}, max: ${s.max}, pos: ${s.pos}${s.locked ? ', locked: true' : ''} },`));
+  list('lamps', (def.lamps ?? []).map(l => `{ at: ${vec(l.at)}, dir: ${l.dir}${l.locked ? ', locked: true' : ''} },`));
+  list('mirrors', (def.mirrors ?? []).map(m => `{ at: ${vec(m.at)}, state: ${m.state}${m.locked ? ', locked: true' : ''} },`));
   list('buttons', (def.buttons ?? []).map(b => `{ at: ${vec(b.at)}, mech: ${b.mech}, state: ${b.state} },`));
   list('decor', (def.decor ?? []).map(decorLine));
   const usesLine = L.some(l => l.includes('...line('));

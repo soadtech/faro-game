@@ -8,6 +8,7 @@ import './style.css';
 import { GameAudio } from './audio/GameAudio';
 import { Game } from './core/Game';
 import { Tutorial } from './ui/Tutorial';
+import { CHAPTERS, chapterOf } from './levels/chapters';
 import { LEVELS } from './levels';
 import type { Editor } from './editor/Editor';
 import type { LevelDef, SaveState, SoundEvent } from './types';
@@ -155,6 +156,8 @@ function enterMenu() {
 
 function toTitle() {
   clearTimeout(winTimer);
+  clearTimeout(bannerTimer);
+  $('chapter').classList.remove('show');
   tutorial.stop();
   testing = false;
   document.body.classList.remove('testing');
@@ -195,12 +198,30 @@ async function playFromTitle() {
   play(index);
 }
 
+let bannerTimer = 0;
 function showBanner() {
   for (const b of document.querySelectorAll<HTMLElement>('.view-btn')) b.hidden = !game.canRotateView;
   $<HTMLButtonElement>('undo').disabled = !game.canUndo;
   const def = game.currentDef;
   const sky = def.sky ?? DEFAULT_SKY;
   document.body.classList.toggle('night', luminance(sky.top) < 0.35);
+  clearTimeout(bannerTimer);
+  // Primer nivel de un capítulo: antes, su título y la frase que lo abre
+  const ch = chapterOf(game.currentLevel);
+  if (!testing && game.currentLevel >= 0 && ch.first === game.currentLevel) {
+    $('chapter-num').textContent = `Capítulo ${ch.num}`;
+    $('chapter-title').textContent = ch.title;
+    $('chapter-line').textContent = `«${ch.line}»`;
+    const c = $('chapter');
+    c.classList.remove('show');
+    void c.offsetWidth;
+    c.classList.add('show');
+    bannerTimer = window.setTimeout(levelBanner, reduceMotion ? 2500 : 4300);
+  } else levelBanner();
+}
+
+function levelBanner() {
+  const def = game.currentDef;
   $('banner-num').textContent = testing ? 'Prueba del editor' : `Nivel ${game.currentLevel + 1}`;
   $('banner-title').textContent = def.title;
   const b = $('banner');
@@ -265,7 +286,18 @@ function luminance(n: number) {
 
 function renderLevels() {
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
-  $('level-grid').replaceChildren(...LEVELS.map((l, i) => {
+  $('level-grid').replaceChildren(...LEVELS.flatMap((l, i) => {
+    const head: HTMLElement[] = [];
+    const ch = CHAPTERS.find(c => c.first === i);
+    if (ch) {
+      const h = document.createElement('h3');
+      h.className = 'chapter-h';
+      h.textContent = `${ch.num} · ${ch.title}`;
+      const small = document.createElement('small');
+      small.textContent = isUnlocked(i) ? ch.line : 'Supera el capítulo anterior para descubrirlo';
+      h.append(small);
+      head.push(h);
+    }
     const sky = l.sky ?? DEFAULT_SKY;
     const open = isUnlocked(i);
     const b = document.createElement('button');
@@ -291,7 +323,7 @@ function renderLevels() {
     }
     b.setAttribute('aria-label', `Nivel ${i + 1}: ${open ? l.title : 'bloqueado'}${done.has(i) ? ', completado' : ''}`);
     b.addEventListener('click', () => { audio.play('ui'); play(i); });
-    return b;
+    return [...head, b];
   }));
 }
 

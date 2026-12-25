@@ -3,14 +3,14 @@ import type { Game } from '../core/Game';
 import { describeAction, solve, walkOnly } from '../core/solver';
 import { LEVELS } from '../levels';
 import { line } from '../levels/helpers';
-import type { Facing, LevelDef, SkyDef, Vec3 } from '../types';
+import type { Facing, LampDef, LevelDef, MirrorDef, RotorDef, SkyDef, SliderDef, Vec3 } from '../types';
 import type { Block } from '../world/Block';
 import type { Level } from '../world/Level';
 import { buildSlope } from '../world/shapes';
 import { levelToCode, validName } from './serialize';
 
 type Tool =
-  | 'select' | 'path' | 'base' | 'stair' | 'ramp' | 'rotor' | 'slider' | 'button'
+  | 'select' | 'path' | 'base' | 'stair' | 'ramp' | 'glass' | 'rotor' | 'slider' | 'lamp' | 'mirror' | 'button'
   | 'start' | 'goal' | 'erase' | 'lighthouse' | 'dome' | 'band' | 'window' | 'arch';
 
 const TOOLS: { id: Tool; label: string; key: string; group: string; help: string }[] = [
@@ -20,8 +20,11 @@ const TOOLS: { id: Tool; label: string; key: string; group: string; help: string
   { id: 'base', label: 'Base', key: '3', group: 'Bloques', help: 'Bloque decorativo: no se camina por encima.' },
   { id: 'stair', label: 'Escalera', key: '4', group: 'Bloques', help: 'Sube una altura hacia la orientación actual (R para girarla).' },
   { id: 'ramp', label: 'Rampa', key: '5', group: 'Bloques', help: 'Como la escalera, pero lisa. R para girarla.' },
+  { id: 'glass', label: 'Cristal', key: 'G', group: 'Bloques', help: 'Pasarela de cristal: solo se pisa mientras la atraviesa el haz de un foco. Va a la misma altura que el foco.' },
   { id: 'rotor', label: 'Rueda', key: '6', group: 'Piezas', help: 'Clic donde va el eje. Crea una plataforma de 3 casillas hacia la orientación actual; ajústala en el panel.' },
   { id: 'slider', label: 'Deslizador', key: '7', group: 'Piezas', help: 'Plataforma sobre raíl. Elige eje y recorrido en el panel (eje y = ascensor).' },
+  { id: 'lamp', label: 'Foco', key: 'L', group: 'Piezas', help: 'Lanza un haz horizontal hacia la orientación actual (R para girarla). Ocupa su casilla: ponlo sobre una base, a la altura del cristal.' },
+  { id: 'mirror', label: 'Espejo', key: 'M', group: 'Piezas', help: 'Desvía el haz 90°. Tiene dos posiciones; cámbiala en el panel.' },
   { id: 'button', label: 'Botón', key: '8', group: 'Piezas', help: 'Elige antes una pieza; luego clic sobre un camino. Al pisarlo, la pieza va al estado indicado.' },
   { id: 'start', label: 'Inicio', key: '9', group: 'Recorrido', help: 'Clic sobre la casilla donde empieza el personaje.' },
   { id: 'goal', label: 'Meta', key: '0', group: 'Recorrido', help: 'Clic sobre la casilla a la que hay que llegar.' },
@@ -171,6 +174,24 @@ export class Editor {
   private get lv(): Level { return this.game.currentLevelObject; }
   private get rotors() { return (this.draft.rotors ??= []); }
   private get sliders() { return (this.draft.sliders ??= []); }
+  private get lamps() { return (this.draft.lamps ??= []); }
+  private get mirrors() { return (this.draft.mirrors ??= []); }
+  /** Número de piezas móviles, en el orden del nivel: ruedas, deslizadores, focos y espejos */
+  private get mechCount() { return this.rotors.length + this.sliders.length + this.lamps.length + this.mirrors.length; }
+
+  /**
+   * Añade una pieza al final de su lista. Las piezas de las listas siguientes
+   * cambian de número, así que los botones que las mueven se corrigen.
+   */
+  private addMech(kind: 'rotor' | 'slider' | 'lamp' | 'mirror', add: () => number) {
+    const lists = { rotor: this.rotors, slider: this.sliders, lamp: this.lamps, mirror: this.mirrors };
+    const order = ['rotor', 'slider', 'lamp', 'mirror'] as const;
+    let index = 0;
+    for (const o of order) { index += lists[o].length; if (o === kind) break; }
+    add();
+    this.draft.buttons = this.buttons.map(b => (b.mech >= index ? { ...b, mech: b.mech + 1 } : b));
+    this.sel = { kind: 'mech', index };
+  }
   private get buttons() { return (this.draft.buttons ??= []); }
   private get decor() { return (this.draft.decor ??= []); }
 
@@ -235,7 +256,7 @@ export class Editor {
   /** Vuelve a montar el nivel en la escena y actualiza todo lo que depende de él */
   private rebuild(refocus = false) {
     if (!this.active) return;
-    if (this.sel?.kind === 'mech' && this.sel.index >= this.rotors.length + this.sliders.length) this.sel = null;
+    if (this.sel?.kind === 'mech' && this.sel.index >= this.mechCount) this.sel = null;
     if (this.sel?.kind === 'button' && this.sel.index >= this.buttons.length) this.sel = null;
     this.game.loadDef(this.draft, { view: this.view }, { keepCamera: !refocus });
     if (refocus) this.game.setView(this.view, false);
@@ -382,7 +403,7 @@ export class Editor {
     const cellOf = (b: Block): Vec3 => [b.x, b.y, b.z];
 
     switch (tool) {
-      case 'path': case 'base': case 'stair': case 'ramp': case 'rotor': case 'slider': case 'arch': {
+      case 'path': case 'base': case 'stair': case 'ramp': case 'glass': case 'rotor': case 'slider': case 'lamp': case 'mirror': case 'arch': {
         let cell: Vec3;
         if (block && normal && decor === undefined) {
           const n = dominant(normal);
@@ -448,21 +469,26 @@ export class Editor {
         return this.change(() => { this.draft.blocks.push({ kind: tool, at: c }); if (tool === 'path') column(c); });
       case 'stair': case 'ramp':
         return this.change(() => { this.draft.blocks.push({ kind: tool, at: c, up: this.facing }); column(c); });
+      case 'glass': // flota: sin columna
+        return this.change(() => this.draft.blocks.push({ kind: 'glass', at: c }));
+      case 'lamp': {
+        const dir = { x: 0, '-z': 1, '-x': 2, z: 3 }[this.facing];
+        return this.change(() => this.addMech('lamp', () => this.lamps.push({ at: c, dir })));
+      }
+      case 'mirror':
+        return this.change(() => this.addMech('mirror', () => this.mirrors.push({ at: c, state: 0 })));
       case 'arch':
         return this.change(() => this.decor.push({ type: 'arch', at: c, span: this.facing.endsWith('x') ? 'x' : 'z' }));
       case 'rotor': {
         const [dx, dz] = FACING_VEC[this.facing];
         return this.change(() => {
-          this.rotors.push({ pivot: c, tiles: [0, 1, 2].map(i => [dx * i, dz * i] as [number, number]), orient: 0 });
+          this.addMech('rotor', () => this.rotors.push({ pivot: c, tiles: [0, 1, 2].map(i => [dx * i, dz * i] as [number, number]), orient: 0 }));
           column(c);
-          this.sel = { kind: 'mech', index: this.rotors.length - 1 };
         });
       }
       case 'slider':
-        return this.change(() => {
-          this.sliders.push({ tiles: [c], axis: this.facing.endsWith('x') ? 'x' : 'z', min: 0, max: 2, pos: 0 });
-          this.sel = { kind: 'mech', index: this.rotors.length + this.sliders.length - 1 };
-        });
+        return this.change(() =>
+          this.addMech('slider', () => this.sliders.push({ tiles: [c], axis: this.facing.endsWith('x') ? 'x' : 'z', min: 0, max: 2, pos: 0 })));
       case 'button': {
         if (this.sel?.kind !== 'mech') { this.host.tip('Elige primero la pieza que moverá el botón (herramienta Elegir).'); return; }
         const mech = this.sel.index;
@@ -525,22 +551,39 @@ export class Editor {
   }
 
   private removeMech(mi: number) {
-    const R = this.rotors.length;
-    if (mi < R) this.rotors.splice(mi, 1);
-    else this.sliders.splice(mi - R, 1);
+    const m = this.mechDef(mi);
+    const list = { rotor: this.rotors, slider: this.sliders, lamp: this.lamps, mirror: this.mirrors }[m.kind] as unknown[];
+    list.splice(m.n - 1, 1);
     this.draft.buttons = this.buttons.filter(b => b.mech !== mi).map(b => (b.mech > mi ? { ...b, mech: b.mech - 1 } : b));
     this.sel = null;
   }
 
-  private mechDef(mi: number) {
-    const R = this.rotors.length;
-    return mi < R ? { kind: 'rotor' as const, def: this.rotors[mi], n: mi + 1 } : { kind: 'slider' as const, def: this.sliders[mi - R], n: mi - R + 1 };
+  private mechDef(mi: number):
+    | { kind: 'rotor'; def: RotorDef; n: number }
+    | { kind: 'slider'; def: SliderDef; n: number }
+    | { kind: 'lamp'; def: LampDef; n: number }
+    | { kind: 'mirror'; def: MirrorDef; n: number } {
+    const R = this.rotors.length, S = R + this.sliders.length, L = S + this.lamps.length;
+    if (mi < R) return { kind: 'rotor', def: this.rotors[mi], n: mi + 1 };
+    if (mi < S) return { kind: 'slider', def: this.sliders[mi - R], n: mi - R + 1 };
+    if (mi < L) return { kind: 'lamp', def: this.lamps[mi - S], n: mi - S + 1 };
+    return { kind: 'mirror', def: this.mirrors[mi - L], n: mi - L + 1 };
+  }
+
+  /** Estados posibles de una pieza (para los botones) */
+  private mechStates(mi: number) {
+    const m = this.mechDef(mi);
+    if (m.kind === 'rotor' || m.kind === 'lamp') return [0, 1, 2, 3];
+    if (m.kind === 'mirror') return [0, 1];
+    return range(m.def.min, m.def.max);
   }
 
   /** Estado al que un botón nuevo lleva la pieza: el siguiente al inicial */
   private defaultButtonState(mi: number) {
     const m = this.mechDef(mi);
     if (m.kind === 'rotor') return (m.def.orient + 1) % 4;
+    if (m.kind === 'lamp') return (m.def.dir + 1) % 4;
+    if (m.kind === 'mirror') return 1 - m.def.state;
     return m.def.pos === m.def.max ? m.def.min : m.def.max;
   }
 
@@ -795,6 +838,14 @@ export class Editor {
     }
     const m = this.mechDef(sel.index);
     if (f.name === 'locked') return this.change(() => (m.def.locked = v ? true : undefined));
+    if (m.kind === 'lamp') {
+      if (f.name === 'dir') return this.change(() => (m.def.dir = Number(v)));
+      return;
+    }
+    if (m.kind === 'mirror') {
+      if (f.name === 'mstate') return this.change(() => (m.def.state = Number(v)));
+      return;
+    }
     if (m.kind === 'rotor') {
       const r = m.def;
       if (f.name === 'orient') return this.change(() => (r.orient = Number(v)));
@@ -835,11 +886,25 @@ export class Editor {
     // Propiedades: lo elegido, o la ayuda de la herramienta
     const props = this.q('#ed-props');
     const sel = this.sel;
-    const mechNames = [...this.rotors.map((_, i) => `Rueda ${i + 1}`), ...this.sliders.map((_, i) => `Deslizador ${i + 1}`)];
+    const mechNames = [
+      ...this.rotors.map((_, i) => `Rueda ${i + 1}`), ...this.sliders.map((_, i) => `Deslizador ${i + 1}`),
+      ...this.lamps.map((_, i) => `Foco ${i + 1}`), ...this.mirrors.map((_, i) => `Espejo ${i + 1}`),
+    ];
     if (sel?.kind === 'mech') {
       const m = this.mechDef(sel.index);
       const lock = `<label class="ed-check"><input type="checkbox" name="locked" ${m.def.locked ? 'checked' : ''}> Solo la mueven botones</label>`;
-      if (m.kind === 'rotor') {
+      if (m.kind === 'lamp') {
+        const DIR = ['+x', '−z', '−x', '+z'];
+        props.innerHTML = `<h3>Foco ${m.n}</h3>
+          <p class="ed-dim">En (${m.def.at.join(', ')}). El haz va en horizontal a esa altura.</p>
+          <label>Apunta hacia <select name="dir">${DIR.map((d, i) => `<option value="${i}" ${i === m.def.dir ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+          ${lock}<button data-act="del-sel" class="ed-danger">Eliminar foco</button>`;
+      } else if (m.kind === 'mirror') {
+        props.innerHTML = `<h3>Espejo ${m.n}</h3>
+          <p class="ed-dim">En (${m.def.at.join(', ')})</p>
+          <label>Posición <select name="mstate"><option value="0" ${m.def.state === 0 ? 'selected' : ''}>0: +x ↔ +z</option><option value="1" ${m.def.state === 1 ? 'selected' : ''}>1: +x ↔ −z</option></select></label>
+          ${lock}<button data-act="del-sel" class="ed-danger">Eliminar espejo</button>`;
+      } else if (m.kind === 'rotor') {
         const r = m.def;
         props.innerHTML = `<h3>Rueda ${m.n}</h3>
           <p class="ed-dim">Eje en (${r.pivot.join(', ')})</p>
@@ -859,8 +924,7 @@ export class Editor {
       props.insertAdjacentHTML('beforeend', '<p class="ed-dim">Con la herramienta Botón, clic en un camino para que esta pieza se mueva al pisarlo.</p>');
     } else if (sel?.kind === 'button') {
       const b = this.buttons[sel.index];
-      const m = this.mechDef(b.mech);
-      const states = m.kind === 'rotor' ? [0, 1, 2, 3] : range(m.def.min, m.def.max);
+      const states = this.mechStates(b.mech);
       props.innerHTML = `<h3>Botón en (${b.at.join(', ')})</h3>
         <label>Mueve <select name="mech">${mechNames.map((n, i) => `<option value="${i}" ${i === b.mech ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Al estado <select name="state">${states.map(s => `<option ${s === b.state ? 'selected' : ''}>${s}</option>`).join('')}</select></label>

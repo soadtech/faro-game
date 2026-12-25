@@ -9,6 +9,8 @@ import { Effects } from '../world/Effects';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
 import { ENV, applySky } from '../world/materials';
+
+const FOG = { high: -0.3, low: -3.8 };
 import { Mechanism, type ScreenPoint } from '../world/Mechanism';
 import type { PathNode } from '../world/PathGraph';
 import { Slider } from '../world/Slider';
@@ -46,6 +48,8 @@ export class Game {
   private levelIndex = 0;
   /** Modo editor: el juego no responde a toques ni teclas */
   private editing = false;
+  /** Altura de la niebla: sube al empezar cada nivel y se retira al encender el faro */
+  private fog = { high: FOG.high, low: FOG.low, toHigh: FOG.high, toLow: FOG.low };
   private won = false;
   private move: Move | null = null;
   private drag: { mech: Mechanism; last: ScreenPoint } | null = null;
@@ -86,6 +90,8 @@ export class Game {
     );
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker, this.hero.mesh, this.fx.root);
+    // Modelo de Blender: llega en segundo plano y sustituye a la figura por código
+    void Hero.loadModel(`${import.meta.env.BASE_URL}models/farolera.glb`).then(ok => ok && this.hero.refreshFigure());
 
     this.hero.onArrive = n => { if (n === this.level.goalNode) this.win(); };
     this.hero.onBlocked = () => {
@@ -194,6 +200,12 @@ export class Game {
     this.viewDrag = null;
     this.fx.clear();
     this.iso.setFollow(this.editing ? null : this.followPt);
+    // La isla aparece entre la niebla (ya resuelto, la niebla queda baja)
+    const done = !!state.won;
+    this.fog.toHigh = done ? FOG.high - 1.4 : FOG.high;
+    this.fog.toLow = done ? FOG.low - 2.5 : FOG.low;
+    if (this.animate && !this.editing && !keepCamera) { this.fog.high = 1.8; this.fog.low = -0.6; }
+    else { this.fog.high = this.fog.toHigh; this.fog.low = this.fog.toLow; }
 
     if (!keepCamera) this.refocus(view);
     if (this.won) this.events.onWin();
@@ -263,6 +275,11 @@ export class Game {
       this.updateIntro(dt);
       if (this.hero.mesh.visible) this.hero.mesh.getWorldPosition(this.followPt);
       this.fx.update(dt);
+      const f = this.fog, k = Math.min(1, dt * 1.1);
+      f.high += (f.toHigh - f.high) * k;
+      f.low += (f.toLow - f.low) * k;
+      ENV.uFogHigh.value = f.high;
+      ENV.uFogLow.value = f.low;
       this.iso.update(dt, this.animate);
       this.env.setYaw(this.iso.currentYaw); // lo lejano acompaña a la cámara en todo momento
       this.updateView();
@@ -525,9 +542,16 @@ export class Game {
     if (this.animate && from !== null && mech.state !== from) {
       for (const b of mech.blocks) this.fx.puff(new THREE.Vector3(b.x + 0.5, b.y + 1, b.z + 0.5), 3);
     }
+    // Si al girar un foco o un espejo se apaga el cristal que pisa el personaje, tampoco
+    this.level.rebuild();
+    if (from !== null && mech.state !== from && old.block.mech !== mech && !this.level.hasNode(old)) {
+      this.sound('blocked');
+      this.events.onTip('Sin luz, el cristal desaparecería bajo tus pies.');
+      this.moveTo(mech, mech.valueForState(from), 0.3);
+      return;
+    }
     this.moveFrom = null;
     this.sound('settle');
-    this.level.rebuild();
     this.scene.attach(this.hero.mesh);
     this.hero.place(
       this.level.graph.nearest(this.hero.mesh.position) ??
@@ -588,6 +612,9 @@ export class Game {
 
   private win() {
     this.won = true;
+    // El faro encendido disipa la niebla: se retira y deja ver la isla entera
+    this.fog.toHigh = FOG.high - 1.4;
+    this.fog.toLow = FOG.low - 2.5;
     this.clearHint();
     this.hero.celebrate();
     if (this.animate) {

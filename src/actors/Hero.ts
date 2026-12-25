@@ -6,14 +6,34 @@ interface Waypoint { p: THREE.Vector3; jump?: boolean; node?: PathNode }
 
 const SPEED = 2.6; // casillas por segundo
 
-/** Farolero con sombrero de ala ancha que camina por el grafo */
+/** Piezas de la figura que se animan (mismos nombres que en el modelo de Blender) */
+interface Parts {
+  root: THREE.Object3D;
+  cape: THREE.Object3D;
+  head: THREE.Object3D;
+  arm: THREE.Object3D;
+  lantern: THREE.Object3D;
+  feet: THREE.Object3D[];
+  footBase: THREE.Vector3[];
+}
+
+/** Materiales del modelo glTF → paleta del juego (por nombre de material) */
+const PALETTE: Record<string, THREE.Material> = {
+  cape: MAT.heroBody,
+  trim: MAT.brass,
+  skin: MAT.heroSkin,
+  boots: MAT.heroBoots,
+  glass: MAT.lantern,
+};
+
+/** La farolera: capa larga, capucha con punta y un farol en la mano */
 export class Hero {
+  /** Modelo cargado de public/models/farolera.glb (si no, figura hecha por código) */
+  static model: THREE.Object3D | null = null;
+
   readonly mesh = new THREE.Group();
   private body = new THREE.Group();
-  private robe: THREE.Mesh;
-  private headGroup = new THREE.Group();
-  private lantern = new THREE.Group();
-  private feet: THREE.Mesh[] = [];
+  private parts!: Parts;
   private queue: Waypoint[] = [];
   private graph: PathGraph | null = null;
   // Animación
@@ -37,32 +57,26 @@ export class Hero {
   /** Cruza una unión imposible: salta entre dos puntos que se ven iguales */
   onIllusion?: (from: THREE.Vector3, to: THREE.Vector3) => void;
 
+  /** Carga el modelo de Blender una sola vez; si falla, se queda la figura por código */
+  static async loadModel(url: string): Promise<boolean> {
+    try {
+      const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+      const gltf = await new GLTFLoader().loadAsync(url);
+      gltf.scene.traverse(o => {
+        if (o instanceof THREE.Mesh) {
+          const name = (o.material as THREE.Material).name;
+          (o.material as THREE.Material).dispose();
+          o.material = PALETTE[name] ?? MAT.heroBody;
+        }
+      });
+      Hero.model = gltf.scene.getObjectByName('Farolera') ?? gltf.scene;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   constructor() {
-    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      parent.add(m);
-      return m;
-    };
-    this.robe = mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.44, 16), MAT.heroBody, this.body, 0, 0.22, 0);
-    for (const x of [-0.07, 0.07]) this.feet.push(mesh(new THREE.SphereGeometry(0.05, 10, 8), MAT.heroBody, this.body, x, 0.03, 0.02));
-
-    // Cabeza y sombrero giran juntos
-    this.headGroup.position.set(0, 0.56, 0);
-    mesh(new THREE.SphereGeometry(0.12, 16, 12), MAT.heroSkin, this.headGroup, 0, 0, 0);
-    mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 24), MAT.rotor, this.headGroup, 0, 0.08, 0);
-    mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.12, 16), MAT.rotor, this.headGroup, 0, 0.15, 0);
-    this.body.add(this.headGroup);
-
-    // Farol colgado de un palo: se balancea desde arriba
-    this.lantern.position.set(0.2, 0.43, 0.04);
-    mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), MAT.heroBody, this.lantern, 0, -0.07, 0);
-    mesh(new THREE.SphereGeometry(0.07, 12, 10), MAT.lantern, this.lantern, 0, -0.17, 0);
-    const glow = glowSprite(0xffb85c, 0.55, 0.9);
-    glow.position.set(0, -0.17, 0);
-    this.lantern.add(glow);
-    this.body.add(this.lantern);
-
     // Sombra de contacto: un disco oscuro y suave bajo los pies
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.2, 20),
@@ -71,6 +85,24 @@ export class Hero {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.005;
     this.mesh.add(shadow, this.body);
+    this.refreshFigure();
+  }
+
+  /** Pone el modelo de Blender si ya está cargado (o la figura por código) */
+  refreshFigure() {
+    if (this.parts) this.body.remove(this.parts.root);
+    const root = Hero.model ? Hero.model.clone(true) : proceduralFigure();
+    const find = (name: string) => root.getObjectByName(name) ?? new THREE.Group();
+    const feet = [find('FootL'), find('FootR')];
+    this.parts = {
+      root, cape: find('Cape'), head: find('Head'), arm: find('Arm'), lantern: find('Lantern'),
+      feet, footBase: feet.map(f => f.position.clone()),
+    };
+    // La luz del farol, dentro del cristal
+    const glow = glowSprite(0xffb85c, 0.6, 0.95);
+    glow.position.set(0, -0.125, 0);
+    this.parts.lantern.add(glow);
+    this.body.add(root);
   }
 
   get moving() { return this.queue.length > 0; }
@@ -154,12 +186,16 @@ export class Hero {
     this.phase += travelled * 9;
     const w = this.walk, s = Math.sin(this.phase);
 
-    // Pasos: los pies se alternan y el cuerpo rebota un poco en cada uno
-    this.feet[0].position.z = 0.02 + s * 0.07 * w;
-    this.feet[1].position.z = 0.02 - s * 0.07 * w;
-    this.feet[0].position.y = 0.03 + Math.max(0, Math.cos(this.phase)) * 0.03 * w;
-    this.feet[1].position.y = 0.03 + Math.max(0, -Math.cos(this.phase)) * 0.03 * w;
-    this.robe.rotation.z = s * 0.06 * w;
+    // Pasos: las botas se alternan y el cuerpo rebota un poco en cada una
+    const { feet, footBase, cape, head, arm, lantern } = this.parts;
+    feet.forEach((f, i) => {
+      const sign = i ? -1 : 1;
+      f.position.z = footBase[i].z + sign * s * 0.07 * w;
+      f.position.y = footBase[i].y + Math.max(0, sign * Math.cos(this.phase)) * 0.03 * w;
+    });
+    // La capa se mece al andar y vuela un poco hacia atrás
+    cape.rotation.z = s * 0.05 * w;
+    cape.rotation.x = -0.06 * w;
 
     // Farol: péndulo con inercia; al pararse sigue oscilando un poco
     const force = -this.swing * 60 - this.swingVel * 5 + s * 9 * w;
@@ -173,8 +209,7 @@ export class Hero {
       this.lookAt = idle > 0.5 ? (Math.random() - 0.5) * 1.6 : 0;
       this.nextLook = 2.5 + Math.random() * 3;
     }
-    const head = this.headGroup.rotation;
-    head.y += (this.lookAt * idle - head.y) * Math.min(1, dt * 3);
+    head.rotation.y += (this.lookAt * idle - head.rotation.y) * Math.min(1, dt * 3);
     this.body.scale.y = 1 + Math.sin(t * 2.2) * 0.015 * idle;
 
     // Celebración: dos saltitos con el farol en alto
@@ -185,9 +220,10 @@ export class Hero {
       hop = Math.abs(Math.sin(k * Math.PI * 2)) * 0.18 * (1 - k * 0.5);
       raise = Math.sin(Math.min(1, k * 3) * Math.PI / 2) * (this.cheer > 0.2 ? 1 : this.cheer / 0.2);
     }
-    this.lantern.rotation.x = this.swing * 0.5;
-    this.lantern.rotation.z = -raise * 2.2;
-    this.lantern.position.y = 0.43 + raise * 0.18;
+    // El brazo levanta el farol; el farol sigue colgando hacia abajo
+    arm.rotation.z = raise * 1.9;
+    lantern.rotation.z = -arm.rotation.z;
+    lantern.rotation.x = this.swing * 0.5;
     this.body.position.y = Math.abs(s) * 0.04 * w + hop;
   }
 
@@ -203,4 +239,45 @@ export class Hero {
       this.onArrive?.(n);
     }
   }
+}
+
+/**
+ * Figura hecha por código con las mismas piezas que el modelo de Blender
+ * (scripts/blender/farolera.py). Se usa mientras carga el modelo o si no carga.
+ */
+function proceduralFigure(): THREE.Object3D {
+  const group = (name: string, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  };
+  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+  const root = new THREE.Group();
+  root.name = 'Farolera';
+  const cape = group('Cape', root);
+  mesh(new THREE.CylinderGeometry(0.075, 0.215, 0.5, 9), MAT.heroBody, cape, 0, 0.27, 0);
+  mesh(new THREE.TorusGeometry(0.212, 0.014, 4, 9).rotateX(Math.PI / 2), MAT.brass, cape, 0, 0.03, 0);
+  for (const [name, x] of [['FootL', -0.07], ['FootR', 0.07]] as const) {
+    const f = mesh(new THREE.SphereGeometry(0.05, 8, 5).scale(1, 0.8, 1.35), MAT.heroBoots, root, x, 0.03, 0.03);
+    f.name = name;
+  }
+  const head = group('Head', root, 0, 0.57, 0);
+  mesh(new THREE.SphereGeometry(0.092, 10, 7), MAT.heroSkin, head, 0, -0.005, 0.035);
+  mesh(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateX(-0.5), MAT.heroBody, head, 0, 0.015, -0.02);
+  mesh(new THREE.ConeGeometry(0.055, 0.17, 6).rotateX(-1.2), MAT.heroBody, head, 0, 0.06, -0.13);
+  const arm = group('Arm', root, 0.1, 0.47, 0.02);
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 6).rotateZ(0.8), MAT.heroBody, arm, 0.035, -0.055, 0.01);
+  mesh(new THREE.IcosahedronGeometry(0.032, 0), MAT.heroSkin, arm, 0.07, -0.11, 0.02);
+  const lantern = group('Lantern', arm, 0.07, -0.11, 0.02);
+  mesh(new THREE.ConeGeometry(0.05, 0.035, 6), MAT.brass, lantern, 0, -0.07, 0);
+  mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 6), MAT.lantern, lantern, 0, -0.125, 0);
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 6), MAT.brass, lantern, 0, -0.174, 0);
+  return root;
 }

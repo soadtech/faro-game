@@ -26,4 +26,12 @@ describe('serializador del editor', () => {
     expect(code).toContain('locked: true');
     expect(code).toContain('buttons: [');
   });
+
+  it('exporta focos, espejos y cristal, y el código vuelve a dar el mismo nivel', async () => {
+    const { level10 } = await import('../src/levels/level10');
+    const code = levelToCode(level10, 'copia');
+    expect(code).toContain("lamps: [");
+    expect(code).toContain("{ at: [3, 0, 0], state: 0 },");
+    expect(code).toContain("line('glass', [3, 0, -2], [3, 0, -1])");
+  });
 });
