@@ -12,6 +12,8 @@ interface Parts {
   cape: THREE.Object3D;
   head: THREE.Object3D;
   arm: THREE.Object3D;
+  armL: THREE.Object3D;
+  scarf: THREE.Object3D;
   lantern: THREE.Object3D;
   feet: THREE.Object3D[];
   footBase: THREE.Vector3[];
@@ -24,6 +26,9 @@ const PALETTE: Record<string, THREE.Material> = {
   skin: MAT.heroSkin,
   boots: MAT.heroBoots,
   glass: MAT.lantern,
+  scarf: MAT.heroScarf,
+  eye: MAT.heroEye,
+  blush: MAT.heroBlush,
 };
 
 /** La farolera: capa larga, capucha con punta y un farol en la mano */
@@ -96,6 +101,7 @@ export class Hero {
     const feet = [find('FootL'), find('FootR')];
     this.parts = {
       root, cape: find('Cape'), head: find('Head'), arm: find('Arm'), lantern: find('Lantern'),
+      armL: find('ArmL'), scarf: find('Scarf'),
       feet, footBase: feet.map(f => f.position.clone()),
     };
     // La luz del farol, dentro del cristal
@@ -187,7 +193,7 @@ export class Hero {
     const w = this.walk, s = Math.sin(this.phase);
 
     // Pasos: las botas se alternan y el cuerpo rebota un poco en cada una
-    const { feet, footBase, cape, head, arm, lantern } = this.parts;
+    const { feet, footBase, cape, head, arm, armL, lantern, scarf } = this.parts;
     feet.forEach((f, i) => {
       const sign = i ? -1 : 1;
       f.position.z = footBase[i].z + sign * s * 0.07 * w;
@@ -196,6 +202,10 @@ export class Hero {
     // La capa se mece al andar y vuela un poco hacia atrás
     cape.rotation.z = s * 0.05 * w;
     cape.rotation.x = -0.06 * w;
+    // El brazo libre va al compás de los pasos; la bufanda ondea detrás
+    armL.rotation.x = -s * 0.45 * w;
+    scarf.rotation.x = -(0.35 * w + Math.sin(t * 9) * 0.08 * w + Math.sin(t * 1.7) * 0.05);
+    scarf.rotation.z = Math.sin(t * 6.3) * 0.12 * w;
 
     // Farol: péndulo con inercia; al pararse sigue oscilando un poco
     const force = -this.swing * 60 - this.swingVel * 5 + s * 9 * w;
@@ -222,6 +232,7 @@ export class Hero {
     }
     // El brazo levanta el farol; el farol sigue colgando hacia abajo
     arm.rotation.z = raise * 1.9;
+    armL.rotation.z = -raise * 1.4; // y el otro brazo también, de alegría
     lantern.rotation.z = -arm.rotation.z;
     lantern.rotation.x = this.swing * 0.5;
     this.body.position.y = Math.abs(s) * 0.04 * w + hop;
@@ -272,6 +283,13 @@ function proceduralFigure(): THREE.Object3D {
   mesh(new THREE.SphereGeometry(0.092, 10, 7), MAT.heroSkin, head, 0, -0.005, 0.035);
   mesh(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).rotateX(-0.5), MAT.heroBody, head, 0, 0.015, -0.02);
   mesh(new THREE.ConeGeometry(0.055, 0.17, 6).rotateX(-1.2), MAT.heroBody, head, 0, 0.06, -0.13);
+  for (const x of [-0.034, 0.034]) mesh(new THREE.SphereGeometry(0.0145, 8, 5).scale(1, 1.25, 0.6), MAT.heroEye, head, x, 0.015, 0.122);
+  const scarf = group('Scarf', root, 0, 0.49, -0.05);
+  mesh(new THREE.TorusGeometry(0.072, 0.03, 5, 10).rotateX(Math.PI / 2), MAT.heroScarf, scarf, 0, 0.005, 0.05);
+  mesh(new THREE.BoxGeometry(0.055, 0.018, 0.17).rotateX(-0.66), MAT.heroScarf, scarf, 0.045, -0.06, -0.08);
+  const armL = group('ArmL', root, -0.1, 0.46, 0.02);
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 6).rotateZ(-0.4), MAT.heroBody, armL, -0.028, -0.062, 0.018);
+  mesh(new THREE.IcosahedronGeometry(0.031, 0), MAT.heroSkin, armL, -0.055, -0.125, 0.035);
   const arm = group('Arm', root, 0.1, 0.47, 0.02);
   mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 6).rotateZ(0.8), MAT.heroBody, arm, 0.035, -0.055, 0.01);
   mesh(new THREE.IcosahedronGeometry(0.032, 0), MAT.heroSkin, arm, 0.07, -0.11, 0.02);

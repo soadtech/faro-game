@@ -39,12 +39,12 @@ abstract class Spinner extends Mechanism {
   }
 
   /** Manivela para girarla a mano (no la tienen las que mueven los botones) */
-  protected addKnob(x: number, z: number) {
+  protected addKnob(x: number, z: number, y = 0.44) {
     if (this.locked) return;
     const peg = new THREE.Mesh(PEG_GEO, MAT.wheel);
-    peg.position.set(x, 0.25, z);
+    peg.position.set(x, y - 0.19, z);
     const knob = new THREE.Mesh(KNOB_GEO, MAT.knob);
-    knob.position.set(x, 0.44, z);
+    knob.position.set(x, y, z);
     this.head.add(peg, knob);
     peg.userData.mech = knob.userData.mech = this;
     this.pickables.push(peg, knob);
@@ -98,7 +98,7 @@ abstract class Spinner extends Mechanism {
 
   reachPoints() {
     const c = this.group.position;
-    return [new THREE.Vector3(c.x - 0.5, c.y, c.z - 0.5), new THREE.Vector3(c.x + 0.5, c.y + 1, c.z + 0.5)];
+    return [new THREE.Vector3(c.x - 0.5, c.y, c.z - 0.5), new THREE.Vector3(c.x + 0.5, c.y + 1.3, c.z + 0.5)]; // incluye la manivela
   }
 }
 
@@ -116,7 +116,8 @@ export class Lamp extends Spinner {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.3, 8), MAT.brass);
     post.position.y = 0.23;
     for (const m of [body, lens, post]) { m.userData.mech = this; this.head.add(m); this.pickables.push(m); }
-    this.addKnob(-0.3, 0);
+    // Manivela detrás del foco y por encima de él, para que no la tape
+    this.addKnob(-0.34, 0, 0.86);
     this.reset();
   }
 
@@ -144,8 +145,12 @@ export class Mirror extends Spinner {
     glass.position.y = 0.52;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.06, 0.1), MAT.brass);
     frame.position.y = 0.88;
-    for (const m of [glass, frame]) { m.userData.mech = this; this.head.add(m); this.pickables.push(m); }
-    this.addKnob(0, 0.3);
+    // Brazo en lo alto del marco con la manivela en la punta: por encima del
+    // cristal, se ve desde cualquier vista (antes quedaba escondida detrás)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.4), MAT.brass);
+    arm.position.set(0, 0.93, 0.18);
+    for (const m of [glass, frame, arm]) { m.userData.mech = this; this.head.add(m); this.pickables.push(m); }
+    this.addKnob(0, 0.36, 1.12);
     this.reset();
   }
 

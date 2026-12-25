@@ -28,6 +28,9 @@ COLORS = {
     'skin': (0.97, 0.91, 0.85, 1),
     'boots': (0.23, 0.16, 0.16, 1),
     'glass': (1.0, 0.82, 0.54, 1),
+    'scarf': (0.88, 0.46, 0.35, 1),
+    'eye': (0.16, 0.11, 0.11, 1),
+    'blush': (0.95, 0.64, 0.6, 1),
 }
 
 
@@ -92,8 +95,23 @@ finish(cape, 'Cape', 'cape', root)
 # Ribete de latón en el dobladillo y broche en el pecho
 bpy.ops.mesh.primitive_torus_add(major_segments=9, minor_segments=4, major_radius=0.212, minor_radius=0.014, location=(0, 0, 0.03))
 finish(active(), 'Hem', 'trim', cape)
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.025, location=(0, -0.085, 0.47))
-finish(active(), 'Clasp', 'trim', cape)
+
+# Esclavina: una segunda capa corta sobre los hombros (silueta escalonada)
+bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.165, radius2=0.07, depth=0.15, location=(0, 0, 0.44))
+finish(active(), 'Capelet', 'cape', cape)
+bpy.ops.mesh.primitive_torus_add(major_segments=10, minor_segments=4, major_radius=0.162, minor_radius=0.011, location=(0, 0, 0.368))
+finish(active(), 'CapeletTrim', 'trim', cape)
+
+# Bufanda de color cálido, con una cola que ondea hacia atrás
+scarf = empty('Scarf', (0, 0.05, 0.49), root)
+bpy.ops.mesh.primitive_torus_add(major_segments=10, minor_segments=5, major_radius=0.072, minor_radius=0.03, location=(0, 0, 0.495))
+finish(active(), 'ScarfRing', 'scarf', scarf)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0.045, 0.13, 0.43))
+tail = active()
+tail.scale = (0.055, 0.17, 0.018)
+tail.rotation_euler = (math.radians(-38), 0, math.radians(-12))
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+finish(tail, 'ScarfTail', 'scarf', scarf)
 
 # ---------- Botas ----------
 for side, x in (('L', -0.07), ('R', 0.07)):
@@ -105,22 +123,40 @@ for side, x in (('L', -0.07), ('R', 0.07)):
 
 # ---------- Cabeza: cara y capucha con punta hacia atrás ----------
 head = empty('Head', (0, 0, 0.57), root)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=7, radius=0.092, location=(0, -0.035, 0.565))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.094, location=(0, -0.035, 0.575))
 finish(active(), 'Face', 'skin', head)
+# Ojos y mejillas: lo que le da expresión
+for sx in (-1, 1):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=0.0145, location=(sx * 0.034, -0.122, 0.585))
+    eye = active()
+    eye.scale = (1, 0.6, 1.25)
+    bpy.ops.object.transform_apply(scale=True)
+    finish(eye, f'Eye{"L" if sx < 0 else "R"}', 'eye', head)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=0.017, location=(sx * 0.058, -0.112, 0.553))
+    cheek = active()
+    cheek.scale = (1, 0.4, 0.7)
+    bpy.ops.object.transform_apply(scale=True)
+    finish(cheek, f'Cheek{"L" if sx < 0 else "R"}', 'blush', head)
 
-bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.125, location=(0, 0.02, 0.585))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.128, location=(0, 0.022, 0.6))
 hood = active()
 bm = bmesh.new()
 bm.from_mesh(hood.data)
 # Abre la capucha por delante para que se vea la cara
-gone = [f for f in bm.faces if f.calc_center_median().y < -0.03 and -0.1 < f.calc_center_median().z < 0.065]
+gone = [f for f in bm.faces if f.calc_center_median().y < -0.07]
 bmesh.ops.delete(bm, geom=gone, context='FACES')
 bm.to_mesh(hood.data)
 bm.free()
 finish(hood, 'Hood', 'cape', head)
 
-bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.055, radius2=0.0, depth=0.17, location=(0, 0.13, 0.63), rotation=(math.radians(-70), 0, 0))
+# Punta de la capucha: larga y caída hacia atrás, en dos tramos
+bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=0.07, radius2=0.03, depth=0.14, location=(0, 0.12, 0.66), rotation=(math.radians(-62), 0, 0))
 finish(active(), 'HoodTip', 'cape', head)
+bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=0.032, radius2=0.0, depth=0.12, location=(0, 0.215, 0.665), rotation=(math.radians(-100), 0, 0))
+finish(active(), 'HoodTipEnd', 'cape', head)
+# Ribete en el borde de la capucha (el borde está en y = 0.022 - 0.07)
+bpy.ops.mesh.primitive_torus_add(major_segments=12, minor_segments=4, major_radius=0.104, minor_radius=0.011, location=(0, -0.05, 0.6), rotation=(math.radians(90), 0, 0))
+finish(active(), 'HoodTrim', 'trim', head)
 
 # ---------- Brazo derecho con el farol colgando de la mano ----------
 shoulder = (0.1, -0.02, 0.47)
@@ -150,6 +186,21 @@ bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.04, depth=0.08, locatio
 finish(active(), 'LanternGlass', 'glass', lantern)
 bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.05, depth=0.018, location=(hx, hy, hz - 0.174))
 finish(active(), 'LanternBase', 'trim', lantern)
+
+# ---------- Brazo izquierdo, suelto: se balancea al andar ----------
+shoulder_l = (-0.1, -0.02, 0.46)
+hand_l = (-0.155, -0.055, 0.335)
+arm_l = empty('ArmL', shoulder_l, root)
+dx, dy, dz = (hand_l[i] - shoulder_l[i] for i in range(3))
+bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.03, depth=math.sqrt(dx * dx + dy * dy + dz * dz),
+                                    location=tuple((shoulder_l[i] + hand_l[i]) / 2 for i in range(3)))
+sleeve_l = active()
+sleeve_l.rotation_mode = 'QUATERNION'
+sleeve_l.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector((dx, dy, dz)).normalized())
+bpy.context.view_layer.update()
+finish(sleeve_l, 'SleeveL', 'cape', arm_l)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.031, location=hand_l)
+finish(active(), 'HandL', 'skin', arm_l)
 
 bpy.ops.export_scene.gltf(
     filepath=out,

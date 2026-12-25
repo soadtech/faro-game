@@ -40,12 +40,12 @@ describe('modelo de la farolera', () => {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
     const buf = readFileSync('public/models/farolera.glb');
     const gltf = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
-    for (const name of ['Farolera', 'Cape', 'Head', 'Arm', 'Lantern', 'FootL', 'FootR']) {
+    for (const name of ['Farolera', 'Cape', 'Head', 'Arm', 'ArmL', 'Scarf', 'Lantern', 'FootL', 'FootR']) {
       expect(gltf.scene.getObjectByName(name), name).toBeTruthy();
     }
     const mats = new Set<string>();
     gltf.scene.traverse(o => { if (o instanceof THREE.Mesh) mats.add(o.material.name); });
-    expect([...mats].sort()).toEqual(['boots', 'cape', 'glass', 'skin', 'trim']);
+    expect([...mats].sort()).toEqual(['blush', 'boots', 'cape', 'eye', 'glass', 'scarf', 'skin', 'trim']);
     // El farol cuelga del brazo, y mira hacia +Z (el «adelante» del juego)
     const lantern = gltf.scene.getObjectByName('Lantern')!;
     expect(lantern.parent?.name).toBe('Arm');

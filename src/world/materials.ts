@@ -139,6 +139,9 @@ export const MAT = {
   /** Capa de la farolera: azul petróleo */
   heroBody: facet(0x2f6273, { x: 0x244f5e, z: 0x1b3d4a }),
   heroBoots: facet(0x3b2a2a),
+  heroScarf: facet(0xe0765a, { x: 0xc65f4a, z: 0xa04a3c }),
+  heroEye: facet(0x2a1d1d),
+  heroBlush: facet(0xf2a49a),
   brass: facet(0xe8b45c, { x: 0xc9913f, z: 0x9c6a2e }),
   heroSkin: facet(0xf8e9da),
   lantern: facet(0xffd28a, { emissive: 0xc06000 }),
