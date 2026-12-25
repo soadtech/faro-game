@@ -8,6 +8,7 @@ import './style.css';
 import { GameAudio } from './audio/GameAudio';
 import { Game } from './core/Game';
 import { Tutorial } from './ui/Tutorial';
+import { Story } from './ui/Story';
 import { CHAPTERS, chapterOf } from './levels/chapters';
 import { LEVELS } from './levels';
 import type { Editor } from './editor/Editor';
@@ -92,6 +93,20 @@ const game = new Game(stage, {
 }, { reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STORY_KEY = 'faro.story';
+const story = new Story(game, { sound: e => audio.play(e) }, $('story'));
+const storySeen = () => { try { return localStorage.getItem(STORY_KEY) === '1'; } catch { return true; } };
+
+/** Pone la cinemática; al acabar (o saltarla) sigue con "then" */
+async function playStory(then: () => void) {
+  show('story');
+  game.setPaused(true);
+  await story.play();
+  try { localStorage.setItem(STORY_KEY, '1'); } catch { /* sin almacenamiento */ }
+  game.setPaused(false);
+  if (screen === 'story') then();
+}
+
 const tutorial = new Tutorial(game, { tip, playing: () => screen === 'game' && !game.introPlaying });
 
 // Fundido con los colores del cielo del nivel que viene
@@ -116,7 +131,7 @@ function fadeThrough(index: number, fn: () => void) {
 }
 
 // ---------- Pantallas ----------
-type Screen = 'title' | 'intro' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win' | 'editor';
+type Screen = 'title' | 'intro' | 'story' | 'game' | 'levels' | 'options' | 'help' | 'paused' | 'win' | 'editor';
 let screen: Screen = 'title';
 /** A dónde vuelve "Volver" desde niveles, opciones o ayuda */
 let returnTo: Screen = 'title';
@@ -190,6 +205,11 @@ function play(index: number) {
 /** Desde el título: el faro se enciende antes de empezar a jugar */
 async function playFromTitle() {
   const index = nextLevel();
+  // La primera vez que se empieza la partida, antes, la historia
+  if (index === 0 && !storySeen() && !reduceMotion && !done.size) {
+    await playStory(() => play(0));
+    return;
+  }
   if (index !== game.currentLevel || game.snapshot().won) game.load(index);
   game.setPaused(false);
   show('intro');
@@ -358,6 +378,7 @@ const on = (id: string, fn: () => void) => $(id).addEventListener('click', () =>
 on('press', enterMenu);
 on('m-play', () => void playFromTitle());
 on('m-levels', () => openPanel('levels'));
+on('m-story', () => void playStory(() => show('title')));
 on('m-options', () => openPanel('options'));
 on('m-help', () => openPanel('help'));
 const hapticsBtn = $<HTMLButtonElement>('haptics');
@@ -440,6 +461,7 @@ for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.un
 addEventListener('keydown', e => {
   if (screen === 'title' && !started) { e.preventDefault(); audio.play('ui'); enterMenu(); return; }
   if (screen === 'intro') { e.preventDefault(); game.skipIntro(); return; }
+  if (screen === 'story') { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); story.skip(); } return; }
   if (screen === 'editor') { if (editor?.handleKey(e)) e.preventDefault(); return; }
   if (e.key === 'Escape') {
     if (screen === 'game') pause();

@@ -66,6 +66,7 @@
     <nav id="main-menu" class="menu" aria-label="Menú principal" hidden>
       <button id="m-play" type="button">Jugar</button>
       <button id="m-levels" type="button">Niveles</button>
+      <button id="m-story" type="button">Historia</button>
       <button id="m-options" type="button">Opciones</button>
       <button id="m-help" type="button">Cómo se juega</button>
     </nav>
@@ -77,6 +78,15 @@
     <h2 id="levels-h">Niveles</h2>
     <div id="level-grid" class="grid"></div>
     <nav class="menu small"><button type="button" data-back>Volver</button></nav>
+  </section>
+
+  <!-- Cinemática de la historia -->
+  <section id="story" class="screen" hidden aria-label="La historia">
+    <div class="story-bar top"></div>
+    <div class="story-bar bottom"></div>
+    <p class="story-line" aria-live="polite"></p>
+    <div class="story-title"><span>Faro</span><small>Un puzle de caminos imposibles</small></div>
+    <button type="button" class="story-skip">Saltar ›</button>
   </section>
 
   <!-- Opciones -->

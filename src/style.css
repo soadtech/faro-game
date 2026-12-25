@@ -152,6 +152,24 @@ body.testing #ed-back{display:grid}
 body.testing #pause{display:none}
 body.testing #ed-back{left:max(16px,env(safe-area-inset-left))}
 
+/* ---------- Cinemática: bandas de cine, subtítulos y título ---------- */
+#story{position:absolute;inset:0;pointer-events:auto;color:#fff8ef;transition:opacity .6s}
+#story.out{opacity:0}
+.story-bar{position:absolute;left:0;right:0;height:11vh;background:#05080d;animation:bar 1.2s ease both}
+.story-bar.top{top:0;transform-origin:top}
+.story-bar.bottom{bottom:0;transform-origin:bottom}
+@keyframes bar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.story-line{position:absolute;left:50%;bottom:calc(11vh + 22px);transform:translateX(-50%);width:min(760px,calc(100% - 48px));margin:0;text-align:center;font:italic 400 clamp(18px,2.6vw,26px)/1.4 'Josefin Sans',sans-serif;text-shadow:0 2px 12px #000a;opacity:0}
+.story-line.show{animation:line 3.4s ease forwards}
+@keyframes line{0%{opacity:0;transform:translate(-50%,6px)}18%,82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.story-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;opacity:0;transition:opacity 2s;pointer-events:none;text-shadow:0 4px 24px #0006}
+.story-title.show{opacity:1}
+.story-title span{font:700 clamp(64px,13vw,140px)/1 'Cinzel',serif;letter-spacing:.06em}
+.story-title small{font-size:clamp(15px,2vw,20px);letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+.story-skip{position:absolute;right:max(18px,env(safe-area-inset-right));top:calc(11vh + 14px);padding:8px 16px;border:1px solid #fff6;border-radius:99px;background:#0004;color:inherit;font-size:15px;letter-spacing:.06em;backdrop-filter:blur(4px)}
+.story-skip:hover,.story-skip:focus-visible{background:#0007}
+@media (prefers-reduced-motion:reduce){.story-bar,.story-line.show{animation:none}.story-line.show{opacity:1}}
+
 /* ---------- Tutorial: mano que enseña el gesto ---------- */
 #hand{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .3s;z-index:5}
 #hand.show{opacity:1}

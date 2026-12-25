@@ -11,6 +11,13 @@ import { Level } from '../world/Level';
 import { ENV, applySky } from '../world/materials';
 
 const FOG = { high: -0.3, low: -3.8 };
+
+/** Escena que se pinta en lugar del nivel (la cinemática de la historia) */
+export interface Cinema {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  update(dt: number, t: number): void;
+}
 import { Mechanism, type ScreenPoint } from '../world/Mechanism';
 import type { PathNode } from '../world/PathGraph';
 import { Slider } from '../world/Slider';
@@ -56,6 +63,9 @@ export class Game {
   private events: GameEvents;
   private animate: boolean;
   private paused = false;
+  /** Cinemática en curso: se pinta su escena en lugar del nivel */
+  private cinema: Cinema | null = null;
+  private envBackup = new Map<string, unknown>();
   private zoomTarget = 1;
   /** Segundos que le quedan a la intro (el faro encendido al pulsar Jugar) */
   private intro = 0;
@@ -267,6 +277,14 @@ export class Game {
     this.renderer.setAnimationLoop(() => {
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      if (this.cinema) {
+        const c = this.cinema, el = this.renderer.domElement;
+        c.camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
+        c.camera.updateProjectionMatrix();
+        c.update(dt, t);
+        this.renderer.render(c.scene, c.camera);
+        return;
+      }
       if (!this.paused) {
         this.updateMove(dt);
         this.hero.update(dt, t, this.animate);
@@ -295,6 +313,34 @@ export class Game {
   }
 
   // ---------- Acciones de la interfaz ----------
+
+  /**
+   * Pinta otra escena en lugar del nivel hasta endCinema(). La cinemática puede
+   * tocar el cielo y la niebla (ENV) a su gusto: al acabar se deja todo como estaba.
+   */
+  startCinema(c: Cinema) {
+    if (!this.cinema) {
+      for (const [k, u] of Object.entries(ENV)) {
+        if (k === 'uRes' || k === 'uPx') continue; // los lleva el tamaño de la ventana
+        const v = u.value as unknown;
+        this.envBackup.set(k, typeof v === 'number' ? v : (v as THREE.Vector3).clone());
+      }
+    }
+    this.cinema = c;
+  }
+
+  endCinema() {
+    if (!this.cinema) return;
+    this.cinema = null;
+    for (const [k, v] of this.envBackup) {
+      const u = (ENV as Record<string, { value: unknown }>)[k];
+      if (typeof v === 'number') u.value = v;
+      else (u.value as THREE.Vector3).copy(v as THREE.Vector3);
+    }
+    this.clock.getDelta();
+  }
+
+  get playingCinema() { return !!this.cinema; }
 
   /** Congela al personaje y las piezas (el decorado sigue vivo) */
   setPaused(paused: boolean) {
