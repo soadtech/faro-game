@@ -8,9 +8,12 @@ import { QUARTER, viewYaw } from '../world/grid';
 import { Effects } from '../world/Effects';
 import { Environment } from '../world/Environment';
 import { Level } from '../world/Level';
-import { ENV, applySky } from '../world/materials';
+import { ENV, applySky, glowSprite } from '../world/materials';
 
 const FOG = { high: -0.3, low: -3.8 };
+/** Secuencia de encender el faro (segundos desde que llega a la meta) */
+const ORB_START = 0.8, IGNITE = 2.0, ZOOM_BACK = 3.4;
+const smooth01 = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 
 /** Escena que se pinta en lugar del nivel (la cinemática de la historia) */
 export interface Cinema {
@@ -63,6 +66,11 @@ export class Game {
   private events: GameEvents;
   private animate: boolean;
   private paused = false;
+  /** Segundos desde que llegó a la meta (secuencia de encender el faro) */
+  private winT = -1;
+  private lightOrb = glowSprite(0xffe6a8, 1.1, 0);
+  private orbFrom = new THREE.Vector3();
+  private orbTo = new THREE.Vector3();
   /** Cinemática en curso: se pinta su escena en lugar del nivel */
   private cinema: Cinema | null = null;
   private envBackup = new Map<string, unknown>();
@@ -99,7 +107,7 @@ export class Game {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }),
     );
     this.marker.rotation.x = -Math.PI / 2;
-    this.scene.add(this.marker, this.hero.mesh, this.fx.root);
+    this.scene.add(this.marker, this.hero.mesh, this.fx.root, this.lightOrb);
     // Modelo de Blender: llega en segundo plano y sustituye a la figura por código
     void Hero.loadModel(`${import.meta.env.BASE_URL}models/farolera.glb`).then(ok => ok && this.hero.refreshFigure());
 
@@ -207,6 +215,7 @@ export class Game {
     if (startNode) this.hero.place(startNode);
     this.marker.material.opacity = 0;
     this.won = !!state.won;
+    this.resetIgnite();
     this.viewDrag = null;
     this.fx.clear();
     this.iso.setFollow(this.editing ? null : this.followPt);
@@ -249,6 +258,7 @@ export class Game {
     this.pendingView = null;
     this.clearHint();
     this.won = false;
+    this.resetIgnite();
     this.zoomTarget = 1;
   }
 
@@ -289,6 +299,7 @@ export class Game {
         this.updateMove(dt);
         this.hero.update(dt, t, this.animate);
       }
+      this.updateIgnite(dt);
       this.updateZoom(dt);
       this.updateIntro(dt);
       if (this.hero.mesh.visible) this.hero.mesh.getWorldPosition(this.followPt);
@@ -305,7 +316,7 @@ export class Game {
       this.iso.camera.getWorldDirection(ENV.uView.value).negate();
       ENV.uTime.value = this.animate ? t : 0;
       this.env.update(this.animate ? t : 0);
-      this.level.update(dt, t, this.animate, this.canMove(), this.won || this.intro > 0);
+      this.level.update(dt, t, this.animate, this.canMove(), this.lit || this.intro > 0);
       if (this.hinted) for (const k of this.hinted.knobs) k.scale.setScalar(1.5 + Math.sin(t * 8) * 0.25);
       this.marker.material.opacity = Math.max(0, this.marker.material.opacity - dt * 1.2);
       this.renderer.render(this.scene, this.iso.camera);
@@ -656,21 +667,94 @@ export class Game {
     if (this.intro === 0) this.skipIntro();
   }
 
+  /** Depuración: pone al personaje en la meta, gana y congela la secuencia en el segundo "at" */
+  debugWin(at = Infinity) {
+    const goal = this.level.goalNode;
+    if (!goal) return;
+    this.hero.place(goal);
+    this.freezeAt = at;
+    this.win();
+    // Avanza de golpe hasta "at" (en pruebas sin ventana apenas hay fotogramas)
+    for (let t = 0; t < at && t < 6; t += 1 / 60) {
+      this.updateIgnite(1 / 60);
+      this.hero.update(1 / 60, t, true);
+      this.updateZoom(1 / 60);
+      this.iso.update(1 / 60, true);
+      this.fx.update(1 / 60);
+    }
+  }
+  private freezeAt = Infinity;
+
+  private resetIgnite() {
+    this.winT = -1;
+    this.iso.setSpot(null);
+    this.lightOrb.material.opacity = 0;
+  }
+
+  /** El faro está encendido (tras pasarle la luz) */
+  private get lit() {
+    return this.won && (this.winT < 0 || this.winT >= IGNITE);
+  }
+
+  /**
+   * Al llegar a la meta: la cámara se acerca, la farolera alza el farol hacia
+   * el faro y una luz sube desde él hasta la lámpara; al llegar, el faro se
+   * enciende. Sin animaciones, se enciende al momento.
+   */
   private win() {
     this.won = true;
-    // El faro encendido disipa la niebla: se retira y deja ver la isla entera
-    this.fog.toHigh = FOG.high - 1.4;
-    this.fog.toLow = FOG.low - 2.5;
     this.clearHint();
-    this.hero.celebrate();
-    if (this.animate) {
-      const g = this.level.goalNode?.center ?? this.hero.mesh.position;
-      this.fx.sparkle(g, 26, 0xffd27a, 0.7);
-      this.fx.ring(g, 0xffe2a8, 1.4);
-    }
-    this.sound('win');
     this.events.onWin();
     this.events.onChange();
+    if (!this.animate) { this.winT = -1; this.ignite(); return; }
+    this.winT = 0;
+    const lamp = this.level.lampPosition();
+    this.hero.offer(lamp);
+    this.orbTo.copy(lamp);
+    // Encuadre: entre la farolera y la lámpara, para que se vean las dos
+    this.iso.setSpot(this.hero.mesh.position.clone().lerp(lamp, 0.45));
+    this.zoomTarget = 1.65;
+    this.sound('turnStart');
+  }
+
+  private updateIgnite(dt: number) {
+    if (this.winT < 0) return;
+    const before = this.winT;
+    this.winT = Math.min(this.winT + dt, this.freezeAt);
+    const t = this.winT;
+    // La luz sale del farol y sube en arco hasta la lámpara del faro
+    if (before < ORB_START && t >= ORB_START) { this.hero.lanternPosition(this.orbFrom); this.sound('tap'); }
+    if (t >= ORB_START && t < IGNITE) {
+      const k = smooth01((t - ORB_START) / (IGNITE - ORB_START));
+      const p = this.lightOrb.position.lerpVectors(this.orbFrom, this.orbTo, k);
+      p.y += Math.sin(k * Math.PI) * 0.9;
+      this.lightOrb.material.opacity = Math.min(1, (t - ORB_START) * 4);
+      this.lightOrb.scale.setScalar(1.1 + k * 0.6 + Math.sin(t * 20) * 0.08);
+      if (Math.floor(t * 20) !== Math.floor(before * 20)) this.fx.sparkle(p.clone(), 3, 0xffe2a0, 0.1);
+    }
+    if (before < IGNITE && t >= IGNITE) this.ignite();
+    // Vuelve el encuadre normal antes de la pantalla de victoria
+    if (before < ZOOM_BACK && t >= ZOOM_BACK) {
+      this.iso.setSpot(null);
+      this.zoomTarget = 1;
+      this.winT = -1;
+    }
+  }
+
+  /** El faro se enciende: destello, sonido de victoria, la niebla se retira y ella lo celebra */
+  private ignite() {
+    this.lightOrb.material.opacity = 0;
+    this.fog.toHigh = FOG.high - 1.4;
+    this.fog.toLow = FOG.low - 2.5;
+    this.hero.celebrate();
+    if (this.animate) {
+      const lamp = this.level.lampPosition();
+      this.fx.sparkle(lamp, 30, 0xffd27a, 0.6);
+      this.fx.ring(lamp, 0xffe2a8, 1.6);
+      const g = this.level.goalNode?.center ?? this.hero.mesh.position;
+      this.fx.ring(g, 0xffe2a8, 1.2);
+    }
+    this.sound('win');
   }
 }
 

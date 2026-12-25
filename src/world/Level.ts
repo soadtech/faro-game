@@ -210,6 +210,13 @@ export class Level {
     return this.buttons.find(b => key(...b.def.at) === k && this.mechs[b.def.mech].state !== b.def.state)?.def;
   }
 
+  /** La lámpara del faro del nivel (o, si no tiene, un poco por encima de la meta) */
+  lampPosition(): THREE.Vector3 {
+    const lh = this.def.decor?.find(d => d.type === 'lighthouse');
+    if (lh) return new THREE.Vector3(lh.at[0] + 0.5, lh.at[1] + 2.47, lh.at[2] + 0.5);
+    return this.goalTop.clone().setY(this.goalTop.y + 1.5);
+  }
+
   /** Puntos que la cámara debe encuadrar */
   fitPoints(): THREE.Vector3[] {
     const pts: THREE.Vector3[] = [];

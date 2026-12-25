@@ -72,7 +72,7 @@ const game = new Game(stage, {
   onWin: () => {
     if (testing) {
       tip('¡Nivel superado! Volviendo al editor…');
-      winTimer = window.setTimeout(() => { if (testing) void openEditor(); }, 2600);
+      winTimer = window.setTimeout(() => { if (testing) void openEditor(); }, 3800);
       return;
     }
     markDone(game.currentLevel);
@@ -82,7 +82,8 @@ const game = new Game(stage, {
     $('win-text').textContent = last ? 'Gracias por jugar este prototipo.' : 'El camino solo existía visto desde este ángulo.';
     $('w-next').hidden = last;
     // Espera a que el faro se encienda antes de mostrar el cartel
-    winTimer = window.setTimeout(() => { if (screen === 'game') show('win'); }, 2600);
+    // Tras encender el faro (la farolera le pasa la luz) y volver la cámara
+    winTimer = window.setTimeout(() => { if (screen === 'game') show('win'); }, reduceMotion ? 1600 : 3800);
   },
   onTip: tip,
   onChange: () => {
@@ -501,6 +502,9 @@ function boot(state: Partial<SaveState> = {}) {
   show('title', false);
   $('press').focus({ preventScroll: true });
   // Al guardar un nivel, Vite recarga la página: se vuelve directamente al editor
+  // Depuración: #win=3@1.5 gana el nivel 4 y congela el encendido del faro en el segundo 1,5
+  const winAt = import.meta.env.DEV && /^#win=(\d+)@(\d+(\.\d+)?)$/.exec(location.hash);
+  if (winAt) { play(Number(winAt[1])); setTimeout(() => { game.debugWin(Number(winAt[2])); clearTimeout(winTimer); }, 400); }
   // Depuración: #story=40 abre la cinemática en el segundo 40
   const storyAt = import.meta.env.DEV && /^#story=(\d+(\.\d+)?)$/.exec(location.hash);
   if (storyAt) void playStory(() => show('title'), Number(storyAt[1]));

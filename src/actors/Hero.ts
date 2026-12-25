@@ -54,6 +54,8 @@ export class Hero {
   private cheer = 0;        // segundos que quedan de celebración
   private lookAt = 0;       // hacia dónde mira la cabeza cuando está quieto
   private nextLook = 3;
+  private offering = false;
+  private offerK = 0;     // 0 brazo abajo, 1 farol en alto hacia el faro
 
   node!: PathNode;
   /** Destino pedido mientras caminaba: se recalcula al llegar a la siguiente casilla */
@@ -118,6 +120,7 @@ export class Hero {
   get moving() { return this.queue.length > 0; }
 
   place(n: PathNode) {
+    this.offering = false;
     this.node = n;
     this.mesh.position.copy(n.center);
   }
@@ -133,12 +136,29 @@ export class Hero {
     this.mesh.rotation.set(0, yaw, 0);
   }
 
+  /**
+   * Se vuelve hacia "target" y alza el farol hacia él (para pasarle la luz al
+   * faro). Dura hasta que se llame a celebrate() o se mueva.
+   */
+  offer(target: THREE.Vector3) {
+    const d = target.clone().sub(this.mesh.position);
+    this.yawTarget = Math.atan2(d.x, d.z);
+    this.offering = true;
+  }
+
+  /** Posición del farol en el mundo */
+  lanternPosition(out = new THREE.Vector3()) {
+    return this.parts.lantern.getWorldPosition(out).add(new THREE.Vector3(0, -0.12 * SCALE, 0));
+  }
+
   /** Saltito de alegría con el farol en alto (al llegar al faro) */
   celebrate() {
+    this.offering = false;
     this.cheer = 1.4;
   }
 
   walkTo(graph: PathGraph, target: PathNode): boolean {
+    this.offering = false;
     this.graph = graph;
     const steps = graph.findPath(this.node, target);
     if (!steps) { this.onBlocked?.(); return false; }
@@ -247,11 +267,17 @@ export class Hero {
       hop = Math.abs(Math.sin(k * Math.PI * 2)) * 0.18 * (1 - k * 0.5);
       raise = Math.sin(Math.min(1, k * 3) * Math.PI / 2) * (this.cheer > 0.2 ? 1 : this.cheer / 0.2);
     }
+    // Ofrecer la luz: el brazo sube por delante con el farol en alto y mira hacia arriba
+    this.offerK += ((this.offering ? 1 : 0) - this.offerK) * Math.min(1, dt * 4);
+    const o = this.offerK;
+    head.rotation.x = -0.35 * o;
+    cape.rotation.x += -0.08 * o;
     // El brazo levanta el farol; el farol sigue colgando hacia abajo
     arm.rotation.z = raise * 1.9;
+    arm.rotation.x = -o * 1.95;
     armL.rotation.z = -raise * 1.4; // y el otro brazo también, de alegría
     lantern.rotation.z = -arm.rotation.z;
-    lantern.rotation.x = this.swing * 0.5;
+    lantern.rotation.x = this.swing * 0.5 + o * 1.95;
     this.body.position.y = Math.abs(s) * 0.04 * w + hop;
   }
 

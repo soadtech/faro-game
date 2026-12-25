@@ -30,6 +30,13 @@ export class IsoCamera {
   get turning() { return Math.abs(this.yaw - this.yawTarget) > 1e-4; }
   get currentYaw() { return this.yaw; }
 
+  /** Punto en el que centrar del todo el encuadre (al encender el faro), o null */
+  private spot: THREE.Vector3 | null = null;
+
+  setSpot(p: THREE.Vector3 | null) {
+    this.spot = p ? p.clone() : null;
+  }
+
   /** Punto que la cámara acompaña ligeramente (null: encuadre fijo) */
   setFollow(p: THREE.Vector3 | null) {
     this.follow = p;
@@ -104,14 +111,19 @@ export class IsoCamera {
   /** Acerca el centro del encuadre al personaje, como mucho un 5 % (sin sacar el nivel de pantalla) */
   private updatePan(dt: number, animate: boolean) {
     let tx = 0, ty = 0;
-    if (this.follow && !this.revealing) {
+    if (this.spot && !this.revealing) {
+      // Centrado completo: con el zoom, el encuadre se cierra sobre este punto
+      const p = this.tmp.copy(this.spot).applyMatrix4(this.camera.matrixWorldInverse);
+      tx = p.x - this.frame.cx;
+      ty = p.y - this.frame.cy;
+    } else if (this.follow && !this.revealing) {
       const { cx, cy, w, h } = this.frame;
       const p = this.tmp.copy(this.follow).applyMatrix4(this.camera.matrixWorldInverse);
       const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
       tx = lim((p.x - cx) * 0.15, w * 0.05);
       ty = lim((p.y - cy) * 0.15, h * 0.05);
     }
-    const k = animate ? Math.min(1, dt * 1.5) : 1;
+    const k = animate ? Math.min(1, dt * (this.spot ? 2.2 : 1.5)) : 1;
     const nx = this.pan.x + (tx - this.pan.x) * k, ny = this.pan.y + (ty - this.pan.y) * k;
     if (Math.abs(nx - this.pan.x) + Math.abs(ny - this.pan.y) < 1e-5) return;
     this.pan.set(nx, ny);
