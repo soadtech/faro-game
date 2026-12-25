@@ -64,7 +64,7 @@ const HAPTICS_KEY = 'faro.haptics';
 const canVibrate = 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
 let haptics = localStorage.getItem(HAPTICS_KEY) !== 'off';
 const BUZZ: Partial<Record<SoundEvent, number | number[]>> = {
-  settle: 8, press: 18, blocked: [12, 40, 12], win: [20, 60, 20, 60, 40], illusion: 6,
+  settle: 8, press: 18, blocked: [12, 40, 12], win: [20, 60, 20, 60, 40], illusion: 6, light: [6, 30, 6],
 };
 function buzz(e: SoundEvent) {
   const p = BUZZ[e];

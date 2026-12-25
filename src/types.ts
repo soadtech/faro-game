@@ -100,7 +100,7 @@ export interface LevelDef {
 }
 
 /** Momentos del juego que suenan */
-export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite' | 'view' | 'press' | 'illusion';
+export type SoundEvent = 'step' | 'tap' | 'blocked' | 'turnStart' | 'turn' | 'settle' | 'win' | 'ui' | 'ignite' | 'view' | 'press' | 'illusion' | 'light' | 'dark';
 
 /** Lo que se guarda para restaurar una partida */
 export interface SaveState {

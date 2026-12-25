@@ -415,10 +415,12 @@ export class Game {
     this.hero.stop();
     this.scene.attach(this.hero.mesh);
     const viewChanged = u.view !== this.level.view;
+    const litBefore = new Set(this.level.lit);
     this.level.applyState(u.states, u.view);
     this.hero.place(this.level.graph.get(...u.hero) ?? this.level.startNode);
     if (viewChanged) this.iso.setYaw(this.nearestYaw(u.view));
     this.sound('settle');
+    this.lightCue(litBefore);
     this.events.onChange();
   }
 
@@ -600,6 +602,7 @@ export class Game {
       for (const b of mech.blocks) this.fx.puff(new THREE.Vector3(b.x + 0.5, b.y + 1, b.z + 0.5), 3);
     }
     // Si al girar un foco o un espejo se apaga el cristal que pisa el personaje, tampoco
+    const litBefore = new Set(this.level.lit);
     this.level.rebuild();
     if (from !== null && mech.state !== from && old.block.mech !== mech && !this.level.hasNode(old)) {
       this.sound('blocked');
@@ -609,6 +612,7 @@ export class Game {
     }
     this.moveFrom = null;
     this.sound('settle');
+    this.lightCue(litBefore);
     this.scene.attach(this.hero.mesh);
     this.hero.place(
       this.level.graph.nearest(this.hero.mesh.position) ??
@@ -689,6 +693,16 @@ export class Game {
     this.winT = -1;
     this.iso.setSpot(null);
     this.lightOrb.material.opacity = 0;
+  }
+
+  /** Si el haz ha encendido cristal nuevo (o lo ha apagado), que se oiga y se vea */
+  private lightCue(before: ReadonlySet<string>) {
+    const lit = this.level.lit;
+    const gained = this.level.blocks.filter(b => b.glass && lit.has(`${b.x},${b.y},${b.z}`) && !before.has(`${b.x},${b.y},${b.z}`));
+    if (gained.length) {
+      this.sound('light');
+      if (this.animate) for (const b of gained) this.fx.sparkle(new THREE.Vector3(b.x + 0.5, b.y + 0.7, b.z + 0.5), 4, 0xfff0c0, 0.35);
+    } else if ([...before].some(k => !lit.has(k))) this.sound('dark');
   }
 
   /** El faro está encendido (tras pasarle la luz) */

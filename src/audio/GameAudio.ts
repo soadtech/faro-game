@@ -101,6 +101,11 @@ export class GameAudio {
       case 'press':
         this.thump(t, 0.25, 220);
         return this.bell(78, t + 0.04, 0.05, 1.2);
+      case 'light': return this.light(t);
+      case 'dark':
+        // El cristal se apaga: dos notas de vidrio que bajan, muy suaves
+        this.bell(86, t, 0.025, 0.9);
+        return this.bell(79, t + 0.12, 0.022, 1.1);
     }
   }
 
@@ -348,6 +353,27 @@ export class GameAudio {
     n.connect(bp).connect(g).connect(this.sfx);
     n.start(t, Math.random());
     n.stop(t + 0.9);
+  }
+
+  /**
+   * El haz enciende el cristal: un zumbido cálido que crece y se apaga (la luz
+   * llenando el vidrio) y un arpegio de campanitas agudas, como vidrio que suena.
+   */
+  private light(t: number) {
+    const ctx = this.ctx!;
+    for (const [midi, detune] of [[69, -6], [76, 5]]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = mtof(midi);
+      o.detune.value = detune;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.035, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o.connect(g).connect(this.sfx);
+      o.start(t);
+      o.stop(t + 1.65);
+    }
+    [88, 93, 95, 100].forEach((m, i) => this.bell(m, t + 0.04 + i * 0.07, 0.03 - i * 0.004, 1.8, this.sfx));
   }
 
   /** El faro se enciende al empezar: zumbido que crece y dos campanadas */
