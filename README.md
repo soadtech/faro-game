@@ -71,6 +71,11 @@ El juego es una web estática (todo queda en `dist/`), instalable como app y jug
 - **GitHub Pages**: sube el repositorio a GitHub, activa Pages en
   Settings → Pages → Source: *GitHub Actions*, y cada push a `main` lo publica
   (antes pasa los tests y comprueba los niveles; ver `.github/workflows/pages.yml`).
+- **Docker / Dokploy**: el `Dockerfile` construye el juego con Node y lo sirve con
+  nginx en el puerto 80 (`nginx.conf`: caché larga para `assets/`, sin caché para
+  `index.html` y `sw.js`). En Dokploy: aplicación desde el repositorio, tipo de
+  build *Dockerfile*, puerto 80. Para probarlo en local:
+  `docker build -t faro . && docker run --rm -p 8080:80 faro`.
 - **Cualquier hosting**: `npm run build` y sube el contenido de `dist/`.
 
 Los iconos se generan con `npm run icons` (script en Python sin dependencias).
